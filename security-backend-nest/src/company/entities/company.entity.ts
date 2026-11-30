@@ -96,6 +96,14 @@ export class Company {
   @Column({ type: 'boolean', default: false, select: false })
   patrolsEnabled?: boolean;
 
+  /**
+   * Demonstration designation (Migration 78). Set only by an S4 Platform Admin through PUT
+   * /admin/demonstration/companies/:companyId and never cleared by any route. `select: false`, like patrolsEnabled, so no
+   * existing company response changes; read through company/demonstration/demonstration.ts.
+   */
+  @Column({ type: 'boolean', default: false, select: false })
+  isDemo?: boolean;
+
   @OneToMany(() => Job, (job) => job.company)
   jobs?: Job[];
 

@@ -93,6 +93,14 @@ export class GuardProfile {
   @Column({ type: 'text', nullable: true, select: false })
   utrEnc?: string | null;
 
+  /**
+   * Demonstration designation (Migration 78): the one S4 demonstration company this Guard belongs to, or null for every
+   * genuine Guard. Set only by an S4 Platform Admin (PUT /admin/demonstration/companies/:companyId), never cleared by any
+   * route. `select: false` so no Guard response changes; read through company/demonstration/demonstration.ts.
+   */
+  @Column({ type: 'integer', nullable: true, select: false })
+  demoCompanyId?: number | null;
+
   @OneToMany(() => JobApplication, (application) => application.guard)
   applications?: JobApplication[];
 

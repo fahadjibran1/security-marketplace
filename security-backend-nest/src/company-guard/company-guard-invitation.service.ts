@@ -48,6 +48,7 @@ export const COMPANY_MANAGED_RESPONSIBILITY_STATEMENT =
  * usable by them, never whether it exists or what became of it.
  */
 import { isCompanyApproved } from '../company/company-verification';
+import { readDemonstrationPairing } from '../company/demonstration/demonstration';
 const GENERIC_CODE_FAILURE = 'That invitation code is not valid.';
 
 export type InvitationState = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'REVOKED' | 'EXPIRED';
@@ -270,8 +271,13 @@ export class CompanyGuardInvitationService {
       invitation.targetSiaLicenceNumber.trim() !== guardSiaLicenceNumber.trim();
     // SEC-PUBLIC-03: a code issued by a company that is not (or no longer) APPROVED is refused like any invalid code.
     const companyNotApproved = !!invitation && !isCompanyApproved(invitation.company);
+    // Migration 78: a code from the other kind of company (demonstration versus genuine, or another demonstration
+    // company) is refused like any invalid code, so demonstration companies cannot recruit genuine Guards and a
+    // demonstration Guard cannot join any company but its own.
+    const demonstrationMismatch = !!invitation && !companyNotApproved && state === 'PENDING' && !licenceMismatch &&
+      await readDemonstrationPairing(this.dataSource, invitation.companyId, guardId) === 'mismatched';
 
-    if (!invitation || state !== 'PENDING' || licenceMismatch || companyNotApproved) {
+    if (!invitation || state !== 'PENDING' || licenceMismatch || companyNotApproved || demonstrationMismatch) {
       await this.auditLogService.log({
         company: invitation ? { id: invitation.companyId } : null,
         user: { id: user.sub },
@@ -287,7 +293,9 @@ export class CompanyGuardInvitationService {
               ? 'licence_mismatch'
               : companyNotApproved
                 ? 'company_not_approved'
-                : (state ?? 'unknown').toLowerCase(),
+                : demonstrationMismatch
+                  ? 'demonstration_mismatch'
+                  : (state ?? 'unknown').toLowerCase(),
           tokenDigestPrefix: tokenDigest ? tokenDigest.slice(0, 8) : null,
         },
         ipAddress: meta?.ipAddress ?? null,
@@ -354,6 +362,10 @@ export class CompanyGuardInvitationService {
 
       // Re-checked under the lock: the state may have changed while we waited for it.
       if (CompanyGuardInvitationService.stateOf(locked) !== 'PENDING') {
+        throw new NotFoundException(GENERIC_CODE_FAILURE);
+      }
+      // And the demonstration rule, with both rows held FOR SHARE so a concurrent designation cannot interleave.
+      if (await readDemonstrationPairing(manager, locked.companyId, guard.id, { lock: true }) === 'mismatched') {
         throw new NotFoundException(GENERIC_CODE_FAILURE);
       }
 

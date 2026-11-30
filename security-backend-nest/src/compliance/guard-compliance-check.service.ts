@@ -25,6 +25,7 @@ import { addCalendarMonths, calendarDaysBetween, complianceToday, toCalendarDate
 import { RecordComplianceCheckDto } from './dto/record-compliance-check.dto';
 import { GuardComplianceCheck } from './entities/guard-compliance-check.entity';
 import { GuardDocument, GuardDocumentType } from './entities/guard-document.entity';
+import { DEMO_COMPLIANCE_RECORDING_REFUSED, readCompanyIsDemo } from '../company/demonstration/demonstration';
 
 export type SafeComplianceCheck = {
   id: number;
@@ -96,6 +97,8 @@ export class GuardComplianceCheckService {
   async recordForCompanyUser(userId: number, userRole: UserRole, dto: RecordComplianceCheckDto): Promise<SafeComplianceCheck> {
     const { company } = await this.membershipService.resolveCompanyContext(userId, userRole, CompanyPermission.COMPLIANCE_MANAGE);
     await this.assertActiveRelationship(company.id, dto.guardId);
+    // Demonstration companies never record SIA or right to work checks (Migration 78).
+    if (await readCompanyIsDemo(this.checkRepo.manager, company.id)) throw new ForbiddenException(DEMO_COMPLIANCE_RECORDING_REFUSED);
     const normalised = this.normalise(dto);
     if (normalised.evidenceDocumentId) {
       await this.assertEvidenceDocument(company.id, dto.guardId, dto.kind, normalised.evidenceDocumentId);

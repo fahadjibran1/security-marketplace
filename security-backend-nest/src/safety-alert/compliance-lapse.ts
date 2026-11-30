@@ -40,8 +40,10 @@ const LAPSED_STATES: Record<string, ComplianceLapseReason> = {
  * 'met' and 'expiring' are not lapses. A continuous right to work is 'met' for as long as it is
  * confirmed, so it can only lapse by being re-recorded as not confirmed.
  */
-export function complianceLapsesFrom(summary: Pick<GuardComplianceSummary, 'requirements' | 'companyChecks'>): ComplianceLapse[] {
+export function complianceLapsesFrom(summary: Pick<GuardComplianceSummary, 'requirements' | 'companyChecks' | 'demonstration'>): ComplianceLapse[] {
   if (!summary.companyChecks) return [];
+  // An authorised demonstration pair (Migration 78) has no checks by design: nothing can lapse, so nothing is raised.
+  if (summary.demonstration) return [];
   const lapses: ComplianceLapse[] = [];
   for (const { key, category } of REQUIREMENT_KEYS) {
     const requirement = summary.requirements.find((item) => item.key === key);

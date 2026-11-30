@@ -28,6 +28,19 @@ import { CompanyMembershipService } from '../company-membership/company-membersh
 import { CompanyPermission } from '../company-membership/company-membership-types';
 import { GuardComplianceCheck } from './entities/guard-compliance-check.entity';
 import { daysUntilCalendarDate, toCalendarDate } from './compliance-dates';
+import {
+  DEMO_COMPANY_WARNING,
+  DEMO_COMPLIANCE_RECORDING_REFUSED,
+  DEMO_GUARD_OWN_REASON,
+  DEMO_RIGHT_TO_WORK_CHECK_DETAIL,
+  DEMO_RIGHT_TO_WORK_CHECK_REASON,
+  DEMO_SIA_CHECK_DETAIL,
+  DEMO_SIA_CHECK_REASON,
+  readCompanyIsDemo,
+  readDemonstrationPairing,
+  readGuardDemoCompanyId,
+  readGuardDemoCompanyIds,
+} from '../company/demonstration/demonstration';
 
 export type GuardComplianceStatus = 'valid' | 'expiring' | 'expired' | 'invalid';
 
@@ -80,6 +93,12 @@ export type GuardComplianceSummary = {
    * assignability: for example recorded right to work restrictions, which S4 does not check rotas against.
    */
   warnings: string[];
+  /**
+   * Present (true) only for a demonstration account (Migration 78): in a company view, the authorised demonstration
+   * pair; in the Guard's own view, a demonstration Guard. Absent for every genuine Guard, so their summaries are
+   * unchanged. complianceStatus is never 'valid' or 'expiring' when this is set.
+   */
+  demonstration?: true;
 };
 
 export type SafeGuardDocument = {
@@ -203,16 +222,22 @@ export class GuardComplianceService {
     const documentsByGuard = byGuard(documents, (document) => document.guard?.id);
     const recordsByGuard = byGuard(records, (record) => record.guard?.id);
     const checksByGuard = byGuard(checks, (check) => check.guardId);
+    // Demonstration designation: only a demonstration company can have an authorised demonstration pair, so a genuine
+    // company costs one extra single-row read and nothing else.
+    const demoCompanyIds = (await readCompanyIsDemo(this.companyGuardRepo.manager, companyId))
+      ? await readGuardDemoCompanyIds(this.companyGuardRepo.manager, uniqueIds)
+      : null;
 
     return guardIds.map((guardId) => {
       const guard = guardById.get(guardId);
       if (!guard) throw new NotFoundException('Guard profile not found');
-      return this.buildGuardSummary(
+      const summary = this.buildGuardSummary(
         guard,
         documentsByGuard.get(guardId) ?? [],
         recordsByGuard.get(guardId) ?? [],
         checksByGuard.get(guardId) ?? [],
       );
+      return demoCompanyIds?.get(guardId) === companyId ? this.presentDemonstrationPair(summary) : summary;
     });
   }
 
@@ -243,7 +268,52 @@ export class GuardComplianceService {
     const checks = companyId
       ? await this.complianceCheckRepo.find({ where: { companyId, guardId: guard.id, supersededAt: IsNull() } })
       : null;
-    return this.buildGuardSummary(guard, documents, records, checks);
+    const summary = this.buildGuardSummary(guard, documents, records, checks);
+    if (companyId) {
+      const pairing = await readDemonstrationPairing(this.companyGuardRepo.manager, companyId, guard.id);
+      return pairing === 'demonstration' ? this.presentDemonstrationPair(summary) : summary;
+    }
+    const demoCompanyId = await readGuardDemoCompanyId(this.companyGuardRepo.manager, guard.id);
+    return demoCompanyId === null ? summary : this.presentDemonstrationGuardOwnView(summary);
+  }
+
+  /**
+   * The company view of an authorised demonstration pair (Migration 78). Truthful by construction: the two company-check
+   * rows say no check has been made, their state is 'missing', the overall status can never read 'valid' or 'expiring',
+   * and the company check summaries are null whatever exists. Assignable is true only because ComplianceService lets this
+   * pair (and only this pair) work shifts in its own demonstration company; it is not a compliance statement.
+   */
+  private presentDemonstrationPair(summary: GuardComplianceSummary): GuardComplianceSummary {
+    const isCheckReason = (reason: string) => /^SIA licence|^Right to work (check|permission)/.test(reason);
+    return {
+      ...summary,
+      complianceStatus: 'invalid',
+      assignable: true,
+      blockingReasons: [DEMO_SIA_CHECK_REASON, DEMO_RIGHT_TO_WORK_CHECK_REASON, ...summary.blockingReasons.filter((reason) => !isCheckReason(reason))],
+      expiringReasons: summary.expiringReasons.filter((reason) => !isCheckReason(reason)),
+      companyChecks: { sia: null, rightToWork: null },
+      requirements: summary.requirements.map((requirement) => (
+        requirement.key === 'sia_check'
+          ? { ...requirement, state: 'missing' as const, detail: DEMO_SIA_CHECK_DETAIL }
+          : requirement.key === 'right_to_work_check'
+            ? { ...requirement, state: 'missing' as const, detail: DEMO_RIGHT_TO_WORK_CHECK_DETAIL }
+            : requirement
+      )),
+      warnings: [DEMO_COMPANY_WARNING, ...summary.warnings.filter((warning) => warning !== RIGHT_TO_WORK_RESTRICTION_WARNING)],
+      demonstration: true,
+    };
+  }
+
+  /** The Guard's own view of a demonstration Guard: still not valid and not assignable, and it says why. */
+  private presentDemonstrationGuardOwnView(summary: GuardComplianceSummary): GuardComplianceSummary {
+    return {
+      ...summary,
+      complianceStatus: 'invalid',
+      assignable: false,
+      blockingReasons: [DEMO_GUARD_OWN_REASON, ...summary.blockingReasons],
+      warnings: [DEMO_COMPANY_WARNING, ...summary.warnings],
+      demonstration: true,
+    };
   }
 
   /** One Guard's summary from rows already read; shared by the single and the batched paths. */
@@ -319,6 +389,9 @@ export class GuardComplianceService {
   async uploadDocumentForGuardUser(userId: number, dto: CreateGuardDocumentDto) {
     const guard = await this.guardProfileService.findByUserId(userId);
     if (!guard) throw new NotFoundException('Guard profile not found');
+    if ((await readGuardDemoCompanyId(this.companyGuardRepo.manager, guard.id)) !== null) {
+      throw new ForbiddenException(DEMO_COMPLIANCE_RECORDING_REFUSED);
+    }
     const company = await this.resolveGuardUploadCompany(guard.id, dto.companyId);
     return this.saveDocument(guard.id, dto, userId, company);
   }
@@ -377,6 +450,8 @@ export class GuardComplianceService {
    * non-existent or former Guard yields the same 403, so Guard ids cannot be enumerated.
    */
   async authorizeGuardForCompanyMutation(companyId: number, guardId: number): Promise<number> {
+    // Demonstration companies never hold compliance records, evidence or checks (Migration 78).
+    if (await readCompanyIsDemo(this.companyGuardRepo.manager, companyId)) throw new ForbiddenException(DEMO_COMPLIANCE_RECORDING_REFUSED);
     if (await findGuardRelationship(this.companyGuardRepo, companyId, guardId, GuardRelationshipAccess.WRITE)) return guardId;
     return (await this.preHireAuthorization.authorize(companyId, guardId)).guard.id;
   }
@@ -409,6 +484,7 @@ export class GuardComplianceService {
     });
     if (!document) throw new NotFoundException('Guard document not found');
     await this.assertCompanyMayActOnDocument(company.id, document);
+    if (await readCompanyIsDemo(this.companyGuardRepo.manager, company.id)) throw new ForbiddenException(DEMO_COMPLIANCE_RECORDING_REFUSED);
     if (!document.uploadCompletedAt) throw new BadRequestException('Evidence upload is not complete');
 
     const beforeVerification = { verified: document.verified };
@@ -460,6 +536,8 @@ export class GuardComplianceService {
 
       const summary = await this.getGuardSummary(guard.id, company.id);
       if (summary.complianceStatus === 'valid') continue;
+      // A demonstration pair never has checks to chase: no reminder (Migration 78).
+      if (summary.demonstration) continue;
 
       const title =
         summary.complianceStatus === 'expiring'

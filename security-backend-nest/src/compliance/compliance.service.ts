@@ -14,6 +14,10 @@ import {
   ComplianceRecordStatus,
 } from './entities/compliance-record.entity';
 import { UserRole, UserStatus } from '../user/entities/user.entity';
+import { readDemonstrationPairing } from '../company/demonstration/demonstration';
+
+/** The same answer ensureActiveRelationship gives, so a mismatched demonstration pair reveals nothing. */
+const NOT_IN_WORKFORCE = 'Guard is not active/approved for this company';
 
 @Injectable()
 export class ComplianceService {
@@ -95,11 +99,30 @@ export class ComplianceService {
    * Callers are responsible for asserting the ACTIVE CompanyGuard relationship before calling this —
    * see CompanyGuardService.ensureActiveRelationship. That assertion is what scopes a Guard to one
    * Company, and it is load-bearing now that no platform-wide flag is consulted.
+   *
+   * Demonstration designation (Migration 78, see company/demonstration/demonstration.ts):
+   *   - a mismatched pair (demo with genuine either way, or another demonstration company's Guard) is refused here, on
+   *     every assignment path, whatever compliance records exist;
+   *   - ONLY the authorised pair (a demonstration company and a Guard designated to that same company) with an ACTIVE
+   *     relationship skips the compliance blockers, because no genuine check exists or may be recorded for it. Nothing
+   *     else is skipped: leave, availability, overlap, fatigue and every other rule are enforced by the callers as usual;
+   *   - a genuine pair takes exactly the path below, unchanged.
    */
   async assertGuardAssignable(companyId: number, guardId: number) {
     const guard = await this.guardProfileService.findOne(guardId);
     if (guard.user.status !== UserStatus.ACTIVE) {
       throw new ForbiddenException('Guard account is not active.');
+    }
+    const db = this.complianceRepo.manager;
+    const pairing = await readDemonstrationPairing(db, companyId, guardId);
+    if (pairing === 'mismatched') throw new ForbiddenException(NOT_IN_WORKFORCE);
+    if (pairing === 'demonstration') {
+      const [relationship] = await db.query(
+        `SELECT 1 FROM "company_guards" WHERE "companyId" = $1 AND "guardId" = $2 AND "status" = 'ACTIVE'`,
+        [companyId, guardId],
+      );
+      if (!relationship) throw new ForbiddenException(NOT_IN_WORKFORCE);
+      return;
     }
     const blockers = await this.guardComplianceService.getBlockingReasons(companyId, guardId);
     if (blockers.length) {

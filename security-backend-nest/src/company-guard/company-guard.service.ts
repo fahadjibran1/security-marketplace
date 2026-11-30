@@ -16,9 +16,12 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import { JwtPayload } from '../auth/types/jwt-payload.type';
 import { UserRole } from '../user/entities/user.entity';
 import { CompanyWorkforceRelationDto, toCompanyWorkforceRelationDto } from './dto/company-workforce-response';
+import { readDemonstrationPairing } from '../company/demonstration/demonstration';
 
 export const LINK_REQUIRES_INVITATION_MESSAGE =
   'Guards join your workforce by accepting an invitation from your company.';
+/** A relationship between a demonstration and a genuine account (or two different demonstration companies), Migration 78. */
+export const DEMONSTRATION_MISMATCH_MESSAGE = 'This Guard cannot join this company.';
 export const REACTIVATION_REQUIRES_INVITATION_MESSAGE =
   'A guard rejoins your workforce only by accepting a new invitation. To lift a block, set the guard to Inactive, then send an invitation.';
 
@@ -210,6 +213,10 @@ export class CompanyGuardService {
   private async createForCompany(companyId: number, dto: CreateCompanyGuardDto): Promise<CompanyGuard> {
     const company = await this.companyService.findOne(companyId);
     const guard = await this.guardService.findOne(dto.guardId);
+    // Not even a Platform Admin can link across the demonstration boundary (Migration 78).
+    if (await readDemonstrationPairing(this.companyGuardRepo.manager, company.id, guard.id) === 'mismatched') {
+      throw new ForbiddenException(DEMONSTRATION_MISMATCH_MESSAGE);
+    }
 
     const exists = await this.companyGuardRepo.findOne({
       where: { company: { id: company.id }, guard: { id: guard.id } },
@@ -255,6 +262,11 @@ export class CompanyGuardService {
     const relationRepo = manager?.getRepository(CompanyGuard) ?? this.companyGuardRepo;
     const company = await this.companyService.findOne(params.companyId);
     const guard = await this.guardService.findOne(params.guardId);
+    // Hiring never creates a relationship across the demonstration boundary (Migration 78). Locked FOR SHARE so a
+    // concurrent designation (FOR UPDATE on the same rows) cannot interleave with this hire.
+    if (await readDemonstrationPairing(manager ?? this.companyGuardRepo.manager, company.id, guard.id, { lock: Boolean(manager) }) === 'mismatched') {
+      throw new ForbiddenException(DEMONSTRATION_MISMATCH_MESSAGE);
+    }
 
     const existing = await relationRepo.findOne({
       where: { company: { id: company.id }, guard: { id: guard.id } },

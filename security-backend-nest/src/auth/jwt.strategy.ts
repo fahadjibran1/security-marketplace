@@ -79,6 +79,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       role: user.role,
       status: user.status,
       principalType: 'user',
+      // Platform Admin only: whether this session was signed in with two-step verification, so a route can insist on it
+      // (the demonstration designation does) whatever the rollout flag says. Never present for any other role.
+      ...(user.role === UserRole.ADMIN && payload.mfa === true ? { mfa: true as const } : {}),
     };
   }
 }

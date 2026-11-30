@@ -8,6 +8,7 @@ import { PreHireComplianceAuthorizationService } from '../src/compliance/pre-hir
 import { JobApplicationService } from '../src/job-application/job-application.service';
 import { UserRole, UserStatus } from '../src/user/entities/user.entity';
 import { confirmedChecksRepo } from './compliance-check-fixtures';
+import { withGenuineDesignations } from './support/genuine-designations';
 
 const guard = { id: 31, fullName: 'Pre-hire Guard', user: { id: 310 } };
 const companyA = { id: 41, user: { id: 410 } };
@@ -60,7 +61,7 @@ function buildHarness(applications: any[] = [application()]) {
   const service = new GuardComplianceService(
     documentRepo as any,
     { find: async () => [] } as any,
-    { find: async () => [] } as any,
+    withGenuineDesignations({ find: async () => [] }) as any,
     { resolveCompanyContext: async (userId: number) => ({ company: userId === 101 ? companyA : companyB, membershipRole: 'admin' }) } as any,
     { findOne: async () => guard, findByUserId: async () => guard } as any,
     {} as any,

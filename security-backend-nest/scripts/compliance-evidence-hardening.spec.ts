@@ -9,6 +9,7 @@ import { ScreeningService } from '../src/screening/screening.service';
 import { ScreeningStatus } from '../src/screening/entities/screening.entities';
 import { UserRole, UserStatus } from '../src/user/entities/user.entity';
 import { confirmedChecksRepo } from './compliance-check-fixtures';
+import { withGenuineDesignations } from './support/genuine-designations';
 
 // 2D3.1 — evidence access permission, verification safety, company-scoped Guard uploads and the
 // Company screening outcome projection. The membership mock enforces the REAL ROLE_PERMISSIONS
@@ -81,7 +82,7 @@ function buildHarness(links: Link[], preHireCompanyIds: number[] = []) {
   const service = new GuardComplianceService(
     repo as any,
     { find: async () => [] } as any,
-    companyGuardRepo as any,
+    withGenuineDesignations(companyGuardRepo) as any,
     membership as any,
     { findOne: async () => guard, findByUserId: async (id: number) => (id === 770 ? guard : null) } as any,
     {} as any,

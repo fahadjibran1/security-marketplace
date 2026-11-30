@@ -4,8 +4,9 @@ import { ComplianceService } from '../src/compliance/compliance.service';
 import { assessContinuousHistory, normalizeUkPostcode } from '../src/screening/screening.service';
 import { UserStatus } from '../src/user/entities/user.entity';
 import { GuardApprovalStatus } from '../src/guard-profile/entities/guard-profile.entity';
+import { withGenuineDesignations } from './support/genuine-designations';
 let passed=0; async function test(name:string,fn:()=>unknown|Promise<unknown>){await fn();passed++;console.log(`PASS ${name}`);}
-const eligibility=(status:UserStatus|string,blockers:string[]=[],approved=true)=>new ComplianceService({} as any,{} as any,{findOne:async()=>({user:{status},approvalStatus:approved?GuardApprovalStatus.APPROVED:GuardApprovalStatus.PENDING,isApproved:approved})} as any,{} as any,{getBlockingReasons:async()=>blockers} as any);
+const eligibility=(status:UserStatus|string,blockers:string[]=[],approved=true)=>new ComplianceService(withGenuineDesignations({}) as any,{} as any,{findOne:async()=>({user:{status},approvalStatus:approved?GuardApprovalStatus.APPROVED:GuardApprovalStatus.PENDING,isApproved:approved})} as any,{} as any,{getBlockingReasons:async()=>blockers} as any);
 async function main(){
  // A company that recruited and vetted its own guard deploys them without buying S4 screening, so
  // neither the screening record nor the legacy platform-approval columns are inputs to this decision.

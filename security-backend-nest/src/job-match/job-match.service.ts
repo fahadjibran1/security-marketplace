@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Not, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
+import { readCompanyIsDemo, readDemonstrationPairing } from '../company/demonstration/demonstration';
 
 import {
   JobMatch,
@@ -93,6 +94,10 @@ export class JobMatchService {
     if (!guard) {
       throw new NotFoundException('Guard not found');
     }
+    // Migration 78: never match across the demonstration boundary (answered as an unknown Guard).
+    if (await readDemonstrationPairing(this.guardRepo.manager, slot.job.company.id, guard.id) === 'mismatched') {
+      throw new NotFoundException('Guard not found');
+    }
 
     const existing = await this.matchRepo.findOne({
       where: {
@@ -141,17 +146,22 @@ export class JobMatchService {
       .map((link) => link.guard?.id)
       .filter((id): id is number => typeof id === 'number');
 
+    // Migration 78: a genuine company's pool holds only genuine Guards; a demonstration company's only its own
+    // demonstration Guards.
+    const demoCompanyId = (await readCompanyIsDemo(this.guardRepo.manager, companyId)) ? companyId : IsNull();
+
     if (excludedGuardIds.length > 0) {
       return this.guardRepo.find({
         where: {
           status: 'approved',
           id: Not(In(excludedGuardIds)),
+          demoCompanyId,
         },
       });
     }
 
     return this.guardRepo.find({
-      where: { status: 'approved' },
+      where: { status: 'approved', demoCompanyId },
     });
   }
 

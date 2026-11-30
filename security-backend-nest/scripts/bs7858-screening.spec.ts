@@ -6,6 +6,7 @@ import { GuardScreening, ReferenceStatus, ScreeningStatus, VerificationState } f
 import { ComplianceService } from '../src/compliance/compliance.service';
 import { UserStatus } from '../src/user/entities/user.entity';
 import { GuardApprovalStatus } from '../src/guard-profile/entities/guard-profile.entity';
+import { withGenuineDesignations } from './support/genuine-designations';
 let passed=0;
 function test(name:string,fn:()=>void|Promise<void>){return Promise.resolve().then(fn).then(()=>{passed++;console.log(`PASS ${name}`);});}
 function ago(years:number,days=0){const d=new Date();d.setUTCFullYear(d.getUTCFullYear()-years);d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
@@ -36,7 +37,7 @@ async function main(){
 // Assignability no longer takes a screening argument, because it no longer consults screening: a
 // company that vetted its own guard deploys them without buying the S4 service. The legacy approval
 // columns are varied here only to prove they are ignored.
-const compliance=(opts:{blockers?:string[];status?:UserStatus;approved?:boolean}={})=>new ComplianceService({} as any,{} as any,{findOne:async()=>({user:{status:opts.status??UserStatus.ACTIVE},approvalStatus:opts.approved===false?GuardApprovalStatus.PENDING:GuardApprovalStatus.APPROVED,isApproved:opts.approved!==false})} as any,{} as any,{getBlockingReasons:async()=>opts.blockers??[]} as any);
+const compliance=(opts:{blockers?:string[];status?:UserStatus;approved?:boolean}={})=>new ComplianceService(withGenuineDesignations({}) as any,{} as any,{findOne:async()=>({user:{status:opts.status??UserStatus.ACTIVE},approvalStatus:opts.approved===false?GuardApprovalStatus.PENDING:GuardApprovalStatus.APPROVED,isApproved:opts.approved!==false})} as any,{} as any,{getBlockingReasons:async()=>opts.blockers??[]} as any);
  await test('company-managed guard is assignable with no S4 screening involved',()=>compliance().assertGuardAssignable(1,1));
  await test('legacy pending platform approval does not block assignment',()=>compliance({approved:false}).assertGuardAssignable(1,1));
  await test('expired compliance removes eligibility',async()=>{await assert.rejects(()=>compliance({blockers:['SIA expired']}).assertGuardAssignable(1,1),ForbiddenException);});

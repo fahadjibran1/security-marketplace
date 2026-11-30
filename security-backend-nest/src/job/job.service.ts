@@ -12,6 +12,7 @@ import { isCompanyRole, UserRole } from '../user/entities/user.entity';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { GuardJobView, toGuardJobView } from './dto/guard-job.view';
 import { CompanyVerificationStatus, isCompanyApproved } from '../company/company-verification';
+import { readDemonstrationPairing, readGuardDesignationByUserId } from '../company/demonstration/demonstration';
 
 @Injectable()
 export class JobService {
@@ -80,8 +81,17 @@ export class JobService {
     // never the raw entity, whose eager relations carry the company owner's account, the site's client contacts and
     // the billing rate of every tenant.
     if (user.role !== UserRole.GUARD) throw new NotFoundException('Job not found');
+    // Demonstration designation (Migration 78): a genuine Guard sees only genuine companies' jobs; a demonstration Guard
+    // sees only its own demonstration company's jobs. Neither kind can see the other.
+    const designation = await readGuardDesignationByUserId(this.jobRepo.manager, user.sub);
+    const demoCompanyId = designation?.demoCompanyId ?? null;
     const jobs = await this.jobRepo.find({
-      where: { status: 'open', company: { verificationStatus: CompanyVerificationStatus.APPROVED } },
+      where: {
+        status: 'open',
+        company: demoCompanyId === null
+          ? { verificationStatus: CompanyVerificationStatus.APPROVED, isDemo: false }
+          : { id: demoCompanyId, verificationStatus: CompanyVerificationStatus.APPROVED, isDemo: true },
+      },
       order: { id: 'DESC' },
     });
     return jobs.map(toGuardJobView);
@@ -89,11 +99,16 @@ export class JobService {
 
   /**
    * A job a Guard may apply for: open, and posted by an APPROVED company. Anything else is "Job not found", the same
-   * answer as for an id that does not exist, so a Guard cannot probe for unapproved companies' jobs.
+   * answer as for an id that does not exist, so a Guard cannot probe for unapproved companies' jobs. The same answer for
+   * a job of the other kind (demonstration versus genuine, Migration 78), so the designation cannot be probed either.
    */
-  async findApplicableForGuard(id: number): Promise<Job> {
+  async findApplicableForGuard(id: number, guardUserId: number): Promise<Job> {
     const job = await this.findOne(id);
     if (job.status !== 'open' || !isCompanyApproved(job.company)) {
+      throw new NotFoundException('Job not found');
+    }
+    const designation = await readGuardDesignationByUserId(this.jobRepo.manager, guardUserId);
+    if (!designation || await readDemonstrationPairing(this.jobRepo.manager, job.company.id, designation.guardId) === 'mismatched') {
       throw new NotFoundException('Job not found');
     }
     return job;
@@ -120,7 +135,7 @@ export class JobService {
     }
 
     if (user.role !== UserRole.GUARD) throw new NotFoundException('Job not found');
-    return toGuardJobView(await this.findApplicableForGuard(id));
+    return toGuardJobView(await this.findApplicableForGuard(id, user.sub));
   }
 
   async createForUser(user: JwtPayload, dto: CreateJobDto): Promise<Job> {

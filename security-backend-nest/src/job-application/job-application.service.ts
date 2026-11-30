@@ -23,6 +23,7 @@ import { AvailabilityService } from '../availability/availability.service';
 import { Job } from '../job/entities/job.entity';
 import { GuardJobApplicationView, toGuardJobApplicationView } from '../job/dto/guard-job.view';
 import { isCompanyApproved } from '../company/company-verification';
+import { readDemonstrationPairing } from '../company/demonstration/demonstration';
 
 @Injectable()
 export class JobApplicationService {
@@ -89,6 +90,10 @@ export class JobApplicationService {
     // SEC-PUBLIC-03: a job of a company that is not APPROVED does not exist for a Guard (the same 404 as an unknown id).
     if (!isCompanyApproved(job.company)) throw new NotFoundException('Job not found');
     const guard = await this.guardService.findOne(guardId);
+    // Demonstration designation (Migration 78): a job of the other kind does not exist for this Guard either.
+    if (await readDemonstrationPairing(this.appRepo.manager, job.company.id, guard.id) === 'mismatched') {
+      throw new NotFoundException('Job not found');
+    }
 
     if (job.status !== 'open') {
       throw new ConflictException('Job is not open for applications');

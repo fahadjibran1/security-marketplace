@@ -7,6 +7,7 @@ import { GuardApprovalStatus } from '../src/guard-profile/entities/guard-profile
 import { GuardProfileService } from '../src/guard-profile/guard-profile.service';
 import { UserRole, UserStatus } from '../src/user/entities/user.entity';
 import { confirmedChecksRepo } from './compliance-check-fixtures';
+import { withGenuineDesignations } from './support/genuine-designations';
 
 type AuditInput = Record<string, any>;
 const evidenceMetadata = { originalFileName: 'evidence.pdf', mimeType: 'application/pdf', sizeBytes: 1024 };
@@ -78,7 +79,7 @@ function buildComplianceHarness(options: { crossTenant?: boolean; failSave?: boo
   const service = new GuardComplianceService(
     guardDocumentRepo as any,
     {} as any,
-    companyGuardRepo as any,
+    withGenuineDesignations(companyGuardRepo) as any,
     membershipService as any,
     guardProfileService as any,
     {} as any,

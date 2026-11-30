@@ -84,7 +84,7 @@ async function main() {
   const migrator = new DataSource({ ...buildTypeOrmOptions({ DATABASE_URL: url!, DATABASE_SSL: 'false', DATABASE_SYNCHRONIZE: 'false', NODE_ENV: 'test' }), dropSchema: true } as never);
   await migrator.initialize();
   const applied = await migrator.runMigrations({ transaction: 'each' });
-  assert.equal(applied.at(-1)?.name, 'AddPlatformAdminMfa1720900000024', 'the head is Migration 77');
+  assert.equal(applied.at(-1)?.name, 'AddDemonstrationDesignation1720900000025', 'the head is Migration 78');
   await migrator.destroy();
 
   // A controllable clock: TOTP steps, token expiry and the failure windows all read Date.now.

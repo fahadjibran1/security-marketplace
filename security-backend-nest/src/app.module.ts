@@ -3,6 +3,7 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { CompanyApprovalInterceptor } from './company/company-approval.interceptor';
 import { GuardResponsePrivacyInterceptor } from './common/privacy/guard-response-privacy';
 import { CompanyVerificationModule } from './company/verification/company-verification.module';
+import { DemonstrationModule } from './company/demonstration/demonstration.module';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
@@ -135,6 +136,7 @@ import { CompanyStaffModule } from './company-staff/company-staff.module';
     OperationsModule,
     PatrolModule,
     CompanyVerificationModule,
+    DemonstrationModule,
     AccountDeletionAdminModule,
     CompanyStaffModule,
   ],

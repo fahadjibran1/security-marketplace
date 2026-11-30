@@ -11,6 +11,7 @@ import { GuardComplianceService } from '../src/compliance/guard-compliance.servi
 import { PreHireComplianceAuthorizationService } from '../src/compliance/pre-hire-compliance-authorization.service';
 import { UserRole, UserStatus } from '../src/user/entities/user.entity';
 import { confirmedChecksRepo } from './compliance-check-fixtures';
+import { withGenuineDesignations } from './support/genuine-designations';
 
 // 2D3.1B — Company compliance mutation authority is CompanyPermission.COMPLIANCE_MANAGE, enforced in the
 // service through the membership permission model, and every write is tenant/Guard scoped.
@@ -117,7 +118,7 @@ function buildHarness() {
     findByUserId: async () => null,
   };
   const guardCompliance = new GuardComplianceService(
-    documentRepo as any, complianceRepo as any, companyGuardRepo as any, membership as any, guardProfileService as any,
+    documentRepo as any, withGenuineDesignations(complianceRepo) as any, withGenuineDesignations(companyGuardRepo) as any, membership as any, guardProfileService as any,
     {} as any, { log: async (entry: any) => (audits.push(entry), entry) } as any, preHire as any, storage as any,
     confirmedChecksRepo as never,
   );

@@ -7,6 +7,7 @@ import { GuardDocumentType } from '../src/compliance/entities/guard-document.ent
 import { GuardProfileService } from '../src/guard-profile/guard-profile.service';
 import { UserRole, UserStatus } from '../src/user/entities/user.entity';
 import { confirmedChecksRepo } from './compliance-check-fixtures';
+import { withGenuineDesignations } from './support/genuine-designations';
 
 const companyA = { id: 11 };
 const companyB = { id: 22 };
@@ -54,7 +55,7 @@ function buildComplianceHarness(legacyAuthorization = false) {
   const service = new GuardComplianceService(
     documentRepo as any,
     { find: async () => [] } as any,
-    companyGuardRepo as any,
+    withGenuineDesignations(companyGuardRepo) as any,
     { resolveCompanyContext: async (userId: number) => { const company = companyForUser(userId); if (!company) throw new Error('Not found'); return { company, membershipRole: 'admin' }; } } as any,
     { findOne: async () => guard, findByUserId: async () => guard } as any,
     {} as any,
