@@ -363,8 +363,10 @@ async function main() {
     pass('PS-08 /compliance/statuses: batched summaries are identical to per-Guard summaries, including the status filter');
 
     const perGuardConnections = (await connectionsFor(() => Promise.all(listed.map((l) => compliance.getGuardSummary(l.guard.id, A.companyId))))).connections;
-    assert.equal(perGuardConnections, 24, 'per Guard: four queries each');
-    assert.ok(connections <= 2 + 1 + 4, `batched: company context + links + four batched reads (took ${connections})`);
+    // Migration 78: one more single-row read decides whether the pair is a demonstration pair (per Guard here; once for
+    // the whole batched list).
+    assert.equal(perGuardConnections, 30, 'per Guard: four queries + the one demonstration-pairing read each');
+    assert.ok(connections <= 2 + 1 + 4 + 1, `batched: company context + links + four batched reads + one designation read (took ${connections})`);
     pass(`PS-09 /compliance/statuses connections for 6 Guards: ${4 + 1 + perGuardConnections} before -> ${connections} after`);
 
     const bView = normalise(await compliance.listStatusesForCompanyUser(B.userId, UserRole.COMPANY));

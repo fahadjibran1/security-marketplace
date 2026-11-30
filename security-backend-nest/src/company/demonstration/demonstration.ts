@@ -44,13 +44,17 @@ export async function readDemonstrationPairing(
   guardId: number,
   options: { lock?: boolean } = {},
 ): Promise<DemonstrationPairing> {
-  const lock = options.lock ? ' FOR SHARE' : '';
-  const [company] = await db.query(`SELECT "id", "isDemo" FROM "companies" WHERE "id" = $1${lock}`, [companyId]);
-  const [guard] = await db.query(`SELECT "id", "demoCompanyId" FROM "guard_profiles" WHERE "id" = $1${lock}`, [guardId]);
-  if (!company || !guard) return 'mismatched';
+  // One round trip: this runs on every assignment path and every single-Guard compliance summary. No row (either side
+  // missing) is a mismatch, so it fails closed.
+  const lock = options.lock ? ' FOR SHARE OF c, g' : '';
+  const [row] = await db.query(
+    `SELECT c."id", c."isDemo", g."demoCompanyId" FROM "companies" c CROSS JOIN "guard_profiles" g WHERE c."id" = $1 AND g."id" = $2${lock}`,
+    [companyId, guardId],
+  );
+  if (!row) return 'mismatched';
   return classifyDemonstrationPairing(
-    { id: Number(company.id), isDemo: company.isDemo === true },
-    { demoCompanyId: toDemoCompanyId(guard.demoCompanyId) },
+    { id: Number(row.id), isDemo: row.isDemo === true },
+    { demoCompanyId: toDemoCompanyId(row.demoCompanyId) },
   );
 }
 
