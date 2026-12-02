@@ -22,7 +22,7 @@
       "enabled": false
     },
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.sfour.s4",
       "buildNumber": "25",
       "config": {
