@@ -8,7 +8,8 @@
     "is not an S4 release.",
     "S4 1.2.3 (17 Nov 2026): the shared Expo marketing version moved to 1.2.3 for the Android 1.2.3 (27) update (the Guard Profile redesign, PR #123). The iOS build number stays 24 and no iOS build is made while the Apple account restriction is unresolved. Build 24 was already built once, as 1.2.2 (24) (EAS d7433bed, preparedArtefact, never submitted), so the build number for the next iOS build must be decided before that build; app.json 1.2.3 (24) is configuration only, not a built or submitted artefact.",
     "S4 1.2.4 (21 Nov 2026): the shared Expo marketing version moved to 1.2.4 for the Android 1.2.4 (28) update (UX-02 Packages A and B, PR #125). The iOS build number stays 24 and no iOS build is made. Build 24 was already built once, as 1.2.2 (24) (EAS d7433bed, preparedArtefact, never submitted), so the build number for the next iOS build must be decided before that build (25 or higher; app.config.js refuses an iOS build otherwise); app.json 1.2.4 (24) is configuration only, not a built or submitted artefact.",
-    "S4 1.3.0 (26 Nov 2026): the shared Expo marketing version moved to 1.3.0 and the iOS build number to 25 for the integrated 1.3.0 release candidate (5bdfdd2). Prepared, not built: no iOS build is made. Build 23 is the highest build in App Store Connect; build 24 (1.2.2, EAS d7433bed) was built but its submission errored and it never reached App Store Connect, and there are no other iOS builds, so 25 is above every recorded build. app.json 1.3.0 (25) is configuration only, not a built or submitted artefact."
+    "S4 1.3.0 (26 Nov 2026): the shared Expo marketing version moved to 1.3.0 and the iOS build number to 25 for the integrated 1.3.0 release candidate (5bdfdd2). Prepared, not built: no iOS build is made. Build 23 is the highest build in App Store Connect; build 24 (1.2.2, EAS d7433bed) was built but its submission errored and it never reached App Store Connect, and there are no other iOS builds, so 25 is above every recorded build. app.json 1.3.0 (25) is configuration only, not a built or submitted artefact.",
+    "S4 1.3.0 (25) (3 Dec 2026): built once from eb5d89c (EAS b8d5c2ea, iPhone-only, supportsTablet false) and uploaded to App Store Connect by EAS Submit 0e2a4c14. The 1.2.2 (24) record moved, with supersededBy added, from preparedArtefact to the front of supersededArtefacts. Build number 25 is now used, so app.config.js refuses another iOS build until app.json carries 26 or higher."
   ],
   "bundleIdentifier": "com.sfour.s4",
   "displayName": "S4",
@@ -33,65 +34,79 @@
     "ascApiKey": "At the 1.1.0 (14) build (2026-10-20) Apple rejected the key for build-time profile validation (401). On 2026-10-24 the same key, 468TT6N8RB, uploaded 1.1.0 (16) through EAS Submit, so it is valid for submissions; not replaced."
   },
   "preparedArtefact": {
-    "status": "built-not-submitted",
-    "marketingVersion": "1.2.2",
-    "buildNumber": "24",
-    "easBuildId": "d7433bed-16c7-4d13-8a4e-ad99b84e92ca",
-    "easBuildUrl": "https://expo.dev/accounts/fahadjibran/projects/security-marketplace/builds/d7433bed-16c7-4d13-8a4e-ad99b84e92ca",
+    "status": "uploaded-to-app-store-connect",
+    "marketingVersion": "1.3.0",
+    "buildNumber": "25",
+    "easBuildId": "b8d5c2ea-f58d-45b0-806a-7c3b4448b026",
+    "easBuildUrl": "https://expo.dev/accounts/fahadjibran/projects/security-marketplace/builds/b8d5c2ea-f58d-45b0-806a-7c3b4448b026",
     "easBuildProfile": "production",
     "distribution": "STORE",
-    "sourceBranch": "release-candidate/s4-1.2.2-sec001b-2b",
-    "sourceFixCommit": "4bf731ef7c65fcdf470773cde322022204b675d9",
-    "sourceBase": "b384c56 (merge of production release/s4-pilot-rc1 4bf731e, SEC-001B Stage 2B, and PR #116 6fbd885, the Guard Home UX-01 work and the Guard Profile release patch)",
-    "gitCommit": "6216b8415eb2a18686b6da7ee207eb32c1ea4f3a",
-    "releaseBranch": "release/s4-pilot-rc1 (6216b84 since PR #122 was merged on 15 Nov 2026)",
-    "sourceGate": "S4 Mobile Release Gate runs 43718282605 (PR #122) and 43722028989 (push to release/s4-pilot-rc1), both passed on this exact commit",
-    "completedAt": "2026-11-15T15:55:52.626Z",
-    "ipaFilename": "s4-1.2.2-ios24-d7433bed.ipa",
-    "ipaSha256": "de6cfd93bfe481a94ec523846dd3336eef50f05abfbdc6e45d83e63ca8a51477",
-    "ipaSizeBytes": 13782235,
-    "certifiedOn": "2026-11-15",
+    "sourceBranch": "release/s4-1.3.0-ios25",
+    "sourceFixCommit": "eb5d89c0c39095f860c275c10ff619fe804fd5d1",
+    "sourceBase": "b37b7c8 (the 1.3.0 Android 29 source, mobile app identical to production c170917/7e0b8c9) plus eb5d89c: ios.supportsTablet false, the only change",
+    "gitCommit": "eb5d89c0c39095f860c275c10ff619fe804fd5d1",
+    "sourceGate": "local, 2 Dec 2026: type-check and the mobile release gate test steps 80/80, expo install --check clean; 3 Dec 2026: npm ci from the unchanged lockfile, npm ls clean, local expo export --platform ios passed",
+    "completedAt": "2026-12-03T17:00:43.696Z",
+    "ipaFilename": "S4-1.3.0-iOS-25.ipa",
+    "ipaSha256": "c9e1b27926e04305970c4b4e9e84fe5369d632ce9f2d1bce68c6e4fe2d2fbd7b",
+    "ipaSizeBytes": 13534599,
+    "certifiedOn": "2026-12-03",
     "requiredSigning": {
       "credentials": "EAS-managed (remote), unchanged",
       "teamId": "SXH4TLU2B5",
       "distributionCertificateSha256": "c1f9c5b6c04f4f37939ade278960a16870c88afd2efca94a75b570aab5830196",
       "distributionCertificateSerial": "3933E4689FD03762FE3029E42A6BC3B5",
-      "provisioningProfile": "*[expo] com.sfour.s4 AppStore 2026-10-23T23:54:04.112Z (B7539588YY, UUID 1f19cdf5-67cd-4e7b-af8b-131c87c13964), as recorded for builds 17 to 23",
+      "provisioningProfile": "*[expo] com.sfour.s4 AppStore 2026-10-23T23:54:04.112Z (B7539588YY, UUID 1f19cdf5-67cd-4e7b-af8b-131c87c13964), as recorded for builds 17 to 24",
       "apsEnvironment": "production"
     },
     "verified": {
       "bundleIdentifier": "com.sfour.s4",
-      "marketingVersion": "1.2.2",
-      "buildNumber": "24",
+      "marketingVersion": "1.3.0",
+      "buildNumber": "25",
       "displayName": "S4",
+      "minimumOSVersion": "15.1",
+      "deviceFamily": "iPhone only (UIDeviceFamily [1]); the default iPad icon file is still in the bundle and has no effect",
       "usesNonExemptEncryption": false,
+      "backgroundModes": null,
+      "updatesEnabled": false,
       "provisioningProfile": "*[expo] com.sfour.s4 AppStore 2026-10-23T23:54:04.112Z",
       "provisioningProfileUuid": "1f19cdf5-67cd-4e7b-af8b-131c87c13964",
+      "profileExpires": "2027-06-17",
       "teamId": "SXH4TLU2B5",
       "applicationIdentifier": "SXH4TLU2B5.com.sfour.s4",
-      "profileCertificateSha256": "c1f9c5b6c04f4f37939ade278960a16870c88afd2efca94a75b570aab5830196",
+      "distributionCertificateSerial": "3933E4689FD03762FE3029E42A6BC3B5",
+      "distributionCertificateSubject": "iPhone Distribution: fahad jibran (SXH4TLU2B5), expires 2027-06-17",
       "apsEnvironment": "production",
       "signedEntitlementsApsEnvironment": "production",
+      "signedEntitlements": "application-identifier, aps-environment, beta-reports-active, com.apple.developer.team-identifier, get-task-allow",
       "getTaskAllow": false,
+      "usageDescriptions": "NSCameraUsageDescription and NSLocationWhenInUseUsageDescription only (no Always/background location, microphone, photo library, Face ID or tracking)",
       "apiBaseUrl": "https://security-marketplace-api.onrender.com",
       "stagingApiUrls": 0,
-      "featuresInBundle": "yes: the Guard Leave company selector (leave/mine/companies, \"Choose the company this leave request is for.\"), the Guard Home on-duty Emergency bar (UX-01) and the Guard Profile save safety (\"Enter your full name before saving.\", \"There are no changes to save.\") are in main.jsbundle",
-      "sessionStorageKey": "security-app-session (unchanged)",
-      "source": "the downloaded IPA (15 Nov 2026): Info.plist, embedded.mobileprovision (its developer certificate hashed in full), the entitlements signed into the S4 binary and main.jsbundle"
+      "localApiUrls": "one: the web-only localhost development fallback in src/services/api-base-url.ts, unused on iOS",
+      "privacyManifest": "NSPrivacyTracking false, no tracking domains, required-reason APIs UserDefaults/FileTimestamp/DiskSpace/SystemBootTime; SDK manifests (Expo Application, Constants, FileSystem, Notifications; React Core, cxxreact) declare no tracking and no collected data",
+      "thirdPartySdks": "no Firebase, Google ML Kit, GoogleDataTransport, Sentry, Crashlytics, analytics, advertising identifier or AppTrackingTransparency in the binary; QR scanning via AVFoundation/VisionKit and ZXing on-device; push via APNs and the Expo push service",
+      "mainJsBundleSha256": "557f923e0b2874521c08df4bec9646e969fb17f27ab64ebf0860899f726f36fc",
+      "featuresInBundle": "in-app account deletion (/account/deletion/request, Delete my account), two-tap SEND EMERGENCY, Welfare I am Safe, Book On"
     },
-    "storeNumberCheck": "Owner-verified from App Store Connect on 15 Nov 2026 (screenshots): the highest S4 1.2.2 build was 23 (Testing in TestFlight) and no build 24 or higher existed before this build.",
+    "storeNumberCheck": "25 unused: highest EAS iOS build 24 (d7433bed), highest App Store Connect build 23 (owner account, 2 Dec 2026)",
     "submissionAttempts": [
       {
-        "easSubmissionId": "c876948f-b9cf-4f4f-a5bc-7554f017ef39",
+        "easSubmissionId": "0e2a4c14-f113-42af-84b0-50e27549a930",
         "ascAppId": "6820632995",
-        "attemptedAt": "2026-11-15T19:59:50.222Z",
-        "status": "ERRORED",
-        "errorCode": "EAS_ASC_REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED",
-        "uploadedToAppStoreConnect": false,
-        "note": "Owner-approved EAS Submit of the existing EAS build d7433bed (not rebuilt; the hosted artefact hashed de6cfd93... before submission). Apple answered 403: a required agreement is missing or has expired (App Store Connect Business, and possibly the Apple Developer Program License Agreement), which only the Account Holder can accept. EAS also skipped TestFlight group setup for the same reason. Errored about 15 s after scheduling with no upload log; not retried."
+        "ascApiKeyId": "468TT6N8RB",
+        "attemptedAt": "2026-12-03",
+        "status": "FINISHED",
+        "uploadedToAppStoreConnect": true,
+        "appleProcessing": "PENDING-OWNER-READ",
+        "note": "Owner-approved EAS Submit of the existing EAS build b8d5c2ea (not rebuilt) to App Store Connect app 6820632995 with the existing EAS-held API key. EAS reported the binary uploaded; Apple processing status not yet read back (App Store Connect is not signed in on this computer)."
       }
     ],
-    "note": "S4 1.2.2 (24): the content of the uploaded 1.2.2 (23) (Guard Home UX-01 and the Guard Profile release patch, PR #116 6fbd885) plus SEC-001B Stage 2B, the Guard Leave company selector for guards with several ACTIVE employers (4bf731e, live in production). Built by EAS (d7433bed, production profile, STORE) from 6216b84, owner-approved on 15 Nov 2026 after the owner verified the store numbers, with the existing EAS-managed credentials (nothing generated or replaced). Verified from the downloaded IPA on 15 Nov 2026: com.sfour.s4, 1.2.2 (24), the same team, distribution certificate (full SHA-256), provisioning profile and production push environment as 23, get-task-allow false, the production API only, and the Guard Leave company selector (leave/mine/companies, \"Choose the company this leave request is for.\"), the Guard Home on-duty Emergency bar (UX-01) and the Guard Profile save safety (\"Enter your full name before saving.\", \"There are no changes to save.\"). Built, not submitted: the owner approved submission on 15 Nov 2026, and the one EAS Submit attempt (c876948f, below) was refused by Apple before upload because a required Apple agreement is missing or has expired. App Store Connect did not receive build 24, so it is not in TestFlight and no tester has it. The IPA is kept outside Git."
+    "verificationLimitations": [
+      "The code signature was not cryptographically validated (no codesign on Windows); certificate, profile and signed entitlements were checked, and Apple validates the signature on upload.",
+      "The EAS main.jsbundle hash differs from the local expo export (different build environment); the shipped bundle was content-checked."
+    ],
+    "note": "S4 1.3.0 (25), iPhone-only, from eb5d89c. One owner-approved EAS production build on 3 Dec 2026 (the 2 Dec attempt stopped locally at Compressing project files when the disk was full; it never reached EAS). Existing EAS-managed credentials; nothing created, replaced or revoked. Certified locally from the downloaded IPA. Uploaded by EAS Submit; not in external testing, not submitted for App Store review."
   },
   "submittedArtefact": {
     "status": "uploaded-to-testflight",
@@ -218,6 +233,68 @@
     }
   },
   "supersededArtefacts": [
+    {
+      "status": "built-not-submitted",
+      "marketingVersion": "1.2.2",
+      "buildNumber": "24",
+      "easBuildId": "d7433bed-16c7-4d13-8a4e-ad99b84e92ca",
+      "easBuildUrl": "https://expo.dev/accounts/fahadjibran/projects/security-marketplace/builds/d7433bed-16c7-4d13-8a4e-ad99b84e92ca",
+      "easBuildProfile": "production",
+      "distribution": "STORE",
+      "sourceBranch": "release-candidate/s4-1.2.2-sec001b-2b",
+      "sourceFixCommit": "4bf731ef7c65fcdf470773cde322022204b675d9",
+      "sourceBase": "b384c56 (merge of production release/s4-pilot-rc1 4bf731e, SEC-001B Stage 2B, and PR #116 6fbd885, the Guard Home UX-01 work and the Guard Profile release patch)",
+      "gitCommit": "6216b8415eb2a18686b6da7ee207eb32c1ea4f3a",
+      "releaseBranch": "release/s4-pilot-rc1 (6216b84 since PR #122 was merged on 15 Nov 2026)",
+      "sourceGate": "S4 Mobile Release Gate runs 43718282605 (PR #122) and 43722028989 (push to release/s4-pilot-rc1), both passed on this exact commit",
+      "completedAt": "2026-11-15T15:55:52.626Z",
+      "ipaFilename": "s4-1.2.2-ios24-d7433bed.ipa",
+      "ipaSha256": "de6cfd93bfe481a94ec523846dd3336eef50f05abfbdc6e45d83e63ca8a51477",
+      "ipaSizeBytes": 13782235,
+      "certifiedOn": "2026-11-15",
+      "requiredSigning": {
+        "credentials": "EAS-managed (remote), unchanged",
+        "teamId": "SXH4TLU2B5",
+        "distributionCertificateSha256": "c1f9c5b6c04f4f37939ade278960a16870c88afd2efca94a75b570aab5830196",
+        "distributionCertificateSerial": "3933E4689FD03762FE3029E42A6BC3B5",
+        "provisioningProfile": "*[expo] com.sfour.s4 AppStore 2026-10-23T23:54:04.112Z (B7539588YY, UUID 1f19cdf5-67cd-4e7b-af8b-131c87c13964), as recorded for builds 17 to 23",
+        "apsEnvironment": "production"
+      },
+      "verified": {
+        "bundleIdentifier": "com.sfour.s4",
+        "marketingVersion": "1.2.2",
+        "buildNumber": "24",
+        "displayName": "S4",
+        "usesNonExemptEncryption": false,
+        "provisioningProfile": "*[expo] com.sfour.s4 AppStore 2026-10-23T23:54:04.112Z",
+        "provisioningProfileUuid": "1f19cdf5-67cd-4e7b-af8b-131c87c13964",
+        "teamId": "SXH4TLU2B5",
+        "applicationIdentifier": "SXH4TLU2B5.com.sfour.s4",
+        "profileCertificateSha256": "c1f9c5b6c04f4f37939ade278960a16870c88afd2efca94a75b570aab5830196",
+        "apsEnvironment": "production",
+        "signedEntitlementsApsEnvironment": "production",
+        "getTaskAllow": false,
+        "apiBaseUrl": "https://security-marketplace-api.onrender.com",
+        "stagingApiUrls": 0,
+        "featuresInBundle": "yes: the Guard Leave company selector (leave/mine/companies, \"Choose the company this leave request is for.\"), the Guard Home on-duty Emergency bar (UX-01) and the Guard Profile save safety (\"Enter your full name before saving.\", \"There are no changes to save.\") are in main.jsbundle",
+        "sessionStorageKey": "security-app-session (unchanged)",
+        "source": "the downloaded IPA (15 Nov 2026): Info.plist, embedded.mobileprovision (its developer certificate hashed in full), the entitlements signed into the S4 binary and main.jsbundle"
+      },
+      "storeNumberCheck": "Owner-verified from App Store Connect on 15 Nov 2026 (screenshots): the highest S4 1.2.2 build was 23 (Testing in TestFlight) and no build 24 or higher existed before this build.",
+      "submissionAttempts": [
+        {
+          "easSubmissionId": "c876948f-b9cf-4f4f-a5bc-7554f017ef39",
+          "ascAppId": "6820632995",
+          "attemptedAt": "2026-11-15T19:59:50.222Z",
+          "status": "ERRORED",
+          "errorCode": "EAS_ASC_REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED",
+          "uploadedToAppStoreConnect": false,
+          "note": "Owner-approved EAS Submit of the existing EAS build d7433bed (not rebuilt; the hosted artefact hashed de6cfd93... before submission). Apple answered 403: a required agreement is missing or has expired (App Store Connect Business, and possibly the Apple Developer Program License Agreement), which only the Account Holder can accept. EAS also skipped TestFlight group setup for the same reason. Errored about 15 s after scheduling with no upload log; not retried."
+        }
+      ],
+      "note": "S4 1.2.2 (24): the content of the uploaded 1.2.2 (23) (Guard Home UX-01 and the Guard Profile release patch, PR #116 6fbd885) plus SEC-001B Stage 2B, the Guard Leave company selector for guards with several ACTIVE employers (4bf731e, live in production). Built by EAS (d7433bed, production profile, STORE) from 6216b84, owner-approved on 15 Nov 2026 after the owner verified the store numbers, with the existing EAS-managed credentials (nothing generated or replaced). Verified from the downloaded IPA on 15 Nov 2026: com.sfour.s4, 1.2.2 (24), the same team, distribution certificate (full SHA-256), provisioning profile and production push environment as 23, get-task-allow false, the production API only, and the Guard Leave company selector (leave/mine/companies, \"Choose the company this leave request is for.\"), the Guard Home on-duty Emergency bar (UX-01) and the Guard Profile save safety (\"Enter your full name before saving.\", \"There are no changes to save.\"). Built, not submitted: the owner approved submission on 15 Nov 2026, and the one EAS Submit attempt (c876948f, below) was refused by Apple before upload because a required Apple agreement is missing or has expired. App Store Connect did not receive build 24, so it is not in TestFlight and no tester has it. The IPA is kept outside Git.",
+      "supersededBy": "1.3.0 (25), EAS b8d5c2ea (3 Dec 2026)"
+    },
     {
       "status": "uploaded-to-testflight",
       "marketingVersion": "1.2.2",
@@ -593,5 +670,5 @@
     "entitlement": "aps-environment production, from the expo-notifications config plugin",
     "provisioningProfile": "B7539588YY includes aps-environment production (verified 2026-10-24 from EAS and from the IPA). Made with the same distribution certificate."
   },
-  "buildNumberSafeguard": "An iOS EAS build of com.sfour.s4 refuses to start unless app.json ios.buildNumber is a whole number above every build number recorded here with an EAS build (app.config.js, assertIosBuildNumberUnused). Build 24 is used by the built, never submitted 1.2.2 (24) (EAS d7433bed), so the next iOS build needs build number 25 or higher; app.json 1.3.0 (25) carries it (prepared, not built)."
+  "buildNumberSafeguard": "An iOS EAS build of com.sfour.s4 refuses to start unless app.json ios.buildNumber is a whole number above every build number recorded here with an EAS build (app.config.js, assertIosBuildNumberUnused). Build 24 is used by the built, never submitted 1.2.2 (24) (EAS d7433bed) and build 25 by the uploaded 1.3.0 (25) (EAS b8d5c2ea), so the next iOS build needs build number 26 or higher; app.json 1.3.0 (25) is refused for a new iOS build."
 }

@@ -760,11 +760,11 @@ test('BUILD-01H-IOS-1-2-1-BUILD-22-THE-PHOTO-PATROL-FIX-IS-BUILT-VERIFIED-AND-IN
   const ios = JSON.parse(read('release/ios-release.json'));
   assert.equal(ios.supersededArtefacts.filter((entry) => entry.buildNumber === '22').length, 1, 'iOS 22 is recorded once');
   const p = ios.supersededArtefacts.find((entry) => entry.buildNumber === '22');
-  assert.equal(ios.supersededArtefacts[1], p, 'second only to the newer 1.2.2 (23) (BUILD-01I)');
-  assert.equal(ios.supersededArtefacts[0].buildNumber, '23', 'the newest superseded build comes first');
+  assert.equal(ios.supersededArtefacts[2], p, 'third, after the newer 1.2.2 (24) and 1.2.2 (23) (BUILD-01I; 24 moved in front on 3 Dec 2026)');
+  assert.deepEqual(ios.supersededArtefacts.slice(0, 2).map((entry) => entry.buildNumber), ['24', '23'], 'the newest superseded builds come first');
   const b21 = ios.supersededArtefacts.find((entry) => entry.buildNumber === '21');
   assert.deepEqual([p.status, p.marketingVersion, p.buildNumber], ['testflight-external-testing', '1.2.1', '22']);
-  assert.deepEqual([p.supersededBy, ios.supersededArtefacts[0].buildNumber], ['23', '23'], 'superseded by 1.2.2 (23), since uploaded (BUILD-01I)');
+  assert.deepEqual([p.supersededBy, ios.supersededArtefacts[1].buildNumber], ['23', '23'], 'superseded by 1.2.2 (23), since uploaded (BUILD-01I)');
   assert.match(p.supersededReason, /keeps the Photo Patrol fix unchanged/);
   assert.deepEqual([p.ownerDeviceTest.confirmedBy, p.ownerDeviceTest.confirmedOn], ['owner', '2026-11-10']);
   assert.match(p.ownerDeviceTest.result, /real iPhone for QR scanning and Patrol photos/);
@@ -833,7 +833,7 @@ test('BUILD-01I-S4-1-2-2-IOS-23-AND-ANDROID-25-ARE-IN-TESTING-AND-RECORDED-EXACT
   assert.equal(ios.supersededArtefacts.filter((entry) => entry.buildNumber === '23').length, 1, 'iOS 23 is recorded once');
   // 17 Nov 2026: Android 25 is distributed-superseded by 26 (owner-confirmed in the 1.2.3 release brief).
   assert.equal(android.retiredArtefacts.filter((entry) => entry.versionCode === 25).length, 1, 'Android 25 is recorded once, retired');
-  const b23 = ios.supersededArtefacts[0];
+  const b23 = ios.supersededArtefacts.find((entry) => entry.buildNumber === '23');
   const vc25 = android.retiredArtefacts.find((entry) => entry.versionCode === 25);
   const b22 = ios.supersededArtefacts.find((entry) => entry.buildNumber === '22');
   const vc24 = android.retiredArtefacts.find((entry) => entry.versionCode === 24);
@@ -907,7 +907,7 @@ test('BUILD-01J-S4-1-2-2-IOS-24-AND-ANDROID-26-ADD-THE-GUARD-LEAVE-COMPANY-SELEC
   // moved, unchanged apart from status and retirement, into retiredArtefacts as distributed-superseded; app.json moved
   // on to 1.2.4 (28) (BUILD-01M) with the iOS build number unchanged at 24.
   // 26 Nov 2026: app.json moved on to 1.3.0 (Android 29, iOS 25) (BUILD-01N); 26 and the built iOS 24 are unchanged.
-  const pi = ios.preparedArtefact;
+  const pi = ios.supersededArtefacts.find((entry) => entry.buildNumber === '24');
   assert.equal(android.retiredArtefacts.filter((entry) => entry.versionCode === 26).length, 1, 'Android 26 is recorded once, retired');
   const pa = android.retiredArtefacts.find((entry) => entry.versionCode === 26);
   const b23 = ios.supersededArtefacts.find((entry) => entry.buildNumber === '23');
@@ -920,7 +920,7 @@ test('BUILD-01J-S4-1-2-2-IOS-24-AND-ANDROID-26-ADD-THE-GUARD-LEAVE-COMPANY-SELEC
   assert.deepEqual([ios.marketingVersion, ios.buildNumber], [appJson.expo.version, appJson.expo.ios.buildNumber], 'the iOS record header tracks app.json');
   assert.deepEqual([android.expectedRelease.versionName, android.expectedRelease.versionCode], [appJson.expo.version, appJson.expo.android.versionCode], 'the Android expected release tracks app.json');
   // Strictly above every build ever made on each platform, and above what each store held (owner-verified).
-  assert.equal(Number(pi.buildNumber), Math.max(...ios.supersededArtefacts.filter((entry) => entry.buildNumber).map((entry) => Number(entry.buildNumber)), Number(ios.submittedArtefact.buildNumber), Number(ios.artefact.buildNumber)) + 1, 'one above 23');
+  assert.equal(Number(pi.buildNumber), Math.max(...ios.supersededArtefacts.filter((entry) => entry.buildNumber && Number(entry.buildNumber) < 24).map((entry) => Number(entry.buildNumber)), Number(ios.submittedArtefact.buildNumber), Number(ios.artefact.buildNumber)) + 1, 'one above 23');
   assert.equal(pa.versionCode, Math.max(...android.retiredArtefacts.filter((entry) => entry.versionCode < pa.versionCode).map((entry) => entry.versionCode)) + 1, 'one above 25');
   assert.deepEqual(android.retiredArtefacts.filter((entry) => entry.versionCode > pa.versionCode).map((entry) => entry.versionCode), [27], 'only its successor 27 (distributed-superseded by 28) is retired above it');
   assert.equal(Number(b23.supersededBy), Number(pi.buildNumber));
@@ -1043,7 +1043,7 @@ test('BUILD-01K-S4-1-2-3-ANDROID-27-ADDS-THE-GUARD-PROFILE-REDESIGN-WAS-DISTRIBU
   assert.equal(android.playConsole.internalTesting.activeRelease, '1.2.4 (28)', '27 was the active release until 28 (owner-stated 26 Nov 2026)');
   assert.match(android.playConsole.source, /active release 1\.2\.3 \(27\): uploaded by the owner and the active Internal Testing release, owner-stated 2026-11-21/, 'the 27 Play history is kept');
   // iOS: build number unchanged; the built 1.2.2 (24) is kept exactly and is not re-labelled; the 1.2.3 note is kept.
-  assert.deepEqual([ios.preparedArtefact.status, ios.preparedArtefact.marketingVersion, ios.preparedArtefact.buildNumber, ios.preparedArtefact.easBuildId],
+  assert.deepEqual([ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').status, ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').marketingVersion, ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').buildNumber, ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').easBuildId],
     ['built-not-submitted', '1.2.2', '24', 'd7433bed-16c7-4d13-8a4e-ad99b84e92ca']);
   assert.equal(ios['$comment'].filter((line) => /^S4 1\.2\.3 \(17 Nov 2026\)/.test(line)).length, 1, 'the 1.2.3 iOS note is kept once');
   assert.equal(ios.appStore, 'NOT SUBMITTED');
@@ -1098,7 +1098,7 @@ test('BUILD-01M-S4-1-2-4-ANDROID-28-ADDS-UX-02-AND-IS-THE-DISTRIBUTED-ARTEFACT',
   assert.equal(android.playConsole.internalTesting.activeRelease, '1.2.4 (28)');
   assert.match(android.playConsole.source, /active release 1\.2\.4 \(28\): uploaded 2026-11-21 09:36 and released 09:38 to Internal Testing, owner-checked in Play Console 2026-11-26/);
   // iOS: the built 1.2.2 (24) is kept exactly and is not re-labelled; the 1.2.4 note is kept.
-  assert.deepEqual([ios.preparedArtefact.status, ios.preparedArtefact.marketingVersion, ios.preparedArtefact.buildNumber, ios.preparedArtefact.easBuildId],
+  assert.deepEqual([ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').status, ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').marketingVersion, ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').buildNumber, ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').easBuildId],
     ['built-not-submitted', '1.2.2', '24', 'd7433bed-16c7-4d13-8a4e-ad99b84e92ca']);
   assert.equal(ios['$comment'].filter((line) => /^S4 1\.2\.4 \(21 Nov 2026\)/.test(line)).length, 1, 'the 1.2.4 iOS note is kept once');
   assert.equal(ios.appStore, 'NOT SUBMITTED');
@@ -1144,13 +1144,15 @@ test('BUILD-01N-S4-1-3-0-ANDROID-29-IOS-25-PREPARED-NOT-BUILT', () => {
   assert.match(pa.note, /Prepared, not built: no EAS build, file, hash, upload or store fact yet\. Not uploaded to Google Play\./);
   // iOS: the header tracks app.json at 1.3.0 (25); the built, never submitted 1.2.2 (24) is kept exactly and not re-labelled.
   assert.deepEqual([ios.marketingVersion, ios.buildNumber], [appJson.expo.version, appJson.expo.ios.buildNumber], 'the iOS record header tracks app.json');
-  assert.deepEqual([ios.preparedArtefact.status, ios.preparedArtefact.marketingVersion, ios.preparedArtefact.buildNumber, ios.preparedArtefact.easBuildId],
+  assert.deepEqual([ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').status, ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').marketingVersion, ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').buildNumber, ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').easBuildId],
     ['built-not-submitted', '1.2.2', '24', 'd7433bed-16c7-4d13-8a4e-ad99b84e92ca']);
-  assert.deepEqual(ios.preparedArtefact.submissionAttempts.map((entry) => [entry.status, entry.uploadedToAppStoreConnect]), [['ERRORED', false]], 'iOS 24 never reached App Store Connect');
-  assert.equal(Number(appJson.expo.ios.buildNumber), Number(ios.preparedArtefact.buildNumber) + 1, 'one above the built 24');
-  assert.match(ios['$comment'][ios['$comment'].length - 1], /^S4 1\.3\.0 \(26 Nov 2026\)/);
-  assert.match(ios['$comment'][ios['$comment'].length - 1], /Prepared, not built: no iOS build is made\./);
-  assert.match(ios.buildNumberSafeguard, /app\.json 1\.3\.0 \(25\) carries it \(prepared, not built\)/);
+  assert.deepEqual(ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').submissionAttempts.map((entry) => [entry.status, entry.uploadedToAppStoreConnect]), [['ERRORED', false]], 'iOS 24 never reached App Store Connect');
+  assert.equal(Number(appJson.expo.ios.buildNumber), Number(ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').buildNumber) + 1, 'one above the built 24');
+  const note130 = ios['$comment'].filter((line) => /^S4 1\.3\.0 \(26 Nov 2026\)/.test(line));
+  assert.equal(note130.length, 1, 'the 26 Nov 1.3.0 iOS note is kept once (the 3 Dec 1.3.0 (25) note follows it)');
+  assert.match(note130[0], /Prepared, not built: no iOS build is made\./);
+  // 3 Dec 2026: 25 was then built (EAS b8d5c2ea), so the safeguard now refuses app.json 1.3.0 (25) (BUILD-01O).
+  assert.match(ios.buildNumberSafeguard, /app\.json 1\.3\.0 \(25\) is refused for a new iOS build/);
   assert.equal(ios.appStore, 'NOT SUBMITTED');
   // An in-place update: the same identity, Expo project, signing, API and session storage key.
   assert.deepEqual([appJson.expo.ios.bundleIdentifier, appJson.expo.android.package, ios.bundleIdentifier, android.package], ['com.sfour.s4', 'com.sfour.s4', 'com.sfour.s4', 'com.sfour.s4']);
@@ -1185,18 +1187,18 @@ test('BUILD-01L-AN-IOS-BUILD-NEVER-REUSES-A-BUILT-BUILD-NUMBER', () => {
   const builtNumbers = [ios.preparedArtefact, ios.submittedArtefact, ios.artefact, ...ios.supersededArtefacts]
     .filter((entry) => entry && entry.easBuildId && entry.buildNumber).map((entry) => Number(entry.buildNumber));
   assert.ok(builtNumbers.includes(24), 'build 24 is recorded as built (1.2.2 (24), d7433bed)');
-  assert.deepEqual([ios.preparedArtefact.marketingVersion, ios.preparedArtefact.buildNumber, ios.preparedArtefact.easBuildId], ['1.2.2', '24', 'd7433bed-16c7-4d13-8a4e-ad99b84e92ca']);
+  assert.deepEqual([ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').marketingVersion, ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').buildNumber, ios.supersededArtefacts.find((entry) => entry.buildNumber === '24').easBuildId], ['1.2.2', '24', 'd7433bed-16c7-4d13-8a4e-ad99b84e92ca']);
   assert.equal(appJson.expo.ios.buildNumber, '25');
   assert.equal(appJson.expo.version, '1.3.0');
   assert.match(ios.buildNumberSafeguard, /assertIosBuildNumberUnused/);
-  assert.match(ios.buildNumberSafeguard, /the next iOS build needs build number 25 or higher/);
+  assert.match(ios.buildNumberSafeguard, /the next iOS build needs build number 26 or higher/);
   const iosBuild = { EAS_BUILD: 'true', EAS_BUILD_PLATFORM: 'ios', EXPO_PUBLIC_API_URL: 'https://security-marketplace-api.onrender.com' };
   // The 1.2.4 app.json (build number 24) could not be built for iOS; it still cannot.
   assert.throws(() => withEnv(iosBuild, () => makeConfig({ config: { ...fresh(), ios: { ...fresh().ios, buildNumber: '24' } } })), /iOS buildNumber 24 is already used by the built S4 1\.2\.2 \(24\), EAS d7433bed/);
-  // The current app.json (1.3.0 with 25) is one above the highest built number, so it is allowed, unchanged.
-  assert.equal(Number(appJson.expo.ios.buildNumber), Math.max(...builtNumbers) + 1, '25 is one above every built iOS build');
-  const current = fresh();
-  assert.equal(withEnv(iosBuild, () => makeConfig({ config: current })), current, 'app.json 1.3.0 (25) passes the safeguard');
+  // 3 Dec 2026: 1.3.0 (25) was built (EAS b8d5c2ea) and uploaded, so app.json 1.3.0 (25) is now refused for a new iOS
+  // build; the next iOS build needs 26 or higher.
+  assert.equal(Number(appJson.expo.ios.buildNumber), Math.max(...builtNumbers), 'app.json 25 is the highest built iOS build');
+  assert.throws(() => withEnv(iosBuild, () => makeConfig({ config: fresh() })), /iOS buildNumber 25 is already used by the built S4 1\.3\.0 \(25\), EAS b8d5c2ea/, 'app.json 1.3.0 (25) cannot be rebuilt');
   // Every built number, and anything at or below the highest, is refused; one above the highest is allowed.
   const highest = Math.max(...builtNumbers);
   for (const n of [...new Set(builtNumbers)]) {
@@ -1419,6 +1421,27 @@ test('BUILD-12-BOTH-ROLES-SHOW-IT-AND-NEITHER-CLUTTERS-OPERATIONS', () => {
   );
   const homeBlock = guard.slice(guard.indexOf('guardHomeRoot'), guard.indexOf("{activeTab === 'profile' ?"));
   assert.ok(!homeBlock.includes('AppBuildFooter'), 'and not on Home');
+});
+
+test('BUILD-01O-IOS-1.3.0-25-BUILT-ONCE-AND-UPLOADED', () => {
+  // 3 Dec 2026: one owner-approved EAS production build of eb5d89c (1.3.0 (25), iPhone-only), certified from the downloaded
+  // IPA and uploaded to App Store Connect by EAS Submit (owner-approved). Not in external testing, not submitted for review.
+  const ios = JSON.parse(read('release/ios-release.json'));
+  const pi = ios.preparedArtefact;
+  assert.deepEqual([pi.status, pi.marketingVersion, pi.buildNumber, pi.easBuildId], ['uploaded-to-app-store-connect', '1.3.0', '25', 'b8d5c2ea-f58d-45b0-806a-7c3b4448b026']);
+  assert.equal(pi.gitCommit, 'eb5d89c0c39095f860c275c10ff619fe804fd5d1');
+  assert.equal(pi.ipaSha256, 'c9e1b27926e04305970c4b4e9e84fe5369d632ce9f2d1bce68c6e4fe2d2fbd7b');
+  assert.ok(pi.easBuildUrl.endsWith(`/builds/${pi.easBuildId}`));
+  assert.deepEqual([pi.verified.bundleIdentifier, pi.verified.teamId, pi.verified.apsEnvironment, pi.verified.signedEntitlementsApsEnvironment, pi.verified.getTaskAllow, pi.verified.usesNonExemptEncryption], ['com.sfour.s4', 'SXH4TLU2B5', 'production', 'production', false, false]);
+  assert.equal(pi.verified.apiBaseUrl, 'https://security-marketplace-api.onrender.com');
+  assert.equal(pi.verified.stagingApiUrls, 0);
+  assert.equal(pi.requiredSigning.distributionCertificateSerial, '3933E4689FD03762FE3029E42A6BC3B5', 'the existing certificate, not regenerated');
+  assert.deepEqual(pi.submissionAttempts.map((s) => [s.easSubmissionId, s.ascAppId, s.uploadedToAppStoreConnect]), [['0e2a4c14-f113-42af-84b0-50e27549a930', '6820632995', true]]);
+  assert.equal(ios.supersededArtefacts[0].buildNumber, '24', '1.2.2 (24) moved to the front of supersededArtefacts');
+  assert.equal(ios.supersededArtefacts[0].supersededBy, '1.3.0 (25), EAS b8d5c2ea (3 Dec 2026)');
+  assert.equal(appJson.expo.ios.supportsTablet, false, 'iPhone-only');
+  assert.match(ios.buildNumberSafeguard, /the next iOS build needs build number 26 or higher/);
+  assert.equal(ios.appStore, 'NOT SUBMITTED');
 });
 
 console.log(`\n${passed} pilot build provenance checks passed`);

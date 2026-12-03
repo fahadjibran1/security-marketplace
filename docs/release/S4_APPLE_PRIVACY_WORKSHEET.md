@@ -1,5 +1,8 @@
 # S4 — Apple App Privacy worksheet (App Store Connect "App Privacy")
 
+> **Superseded on 3 Dec 2026 by `S4_IOS_APP_PRIVACY_1.3.0.md`**, which is based on the shipped 1.3.0 (25) IPA. This
+> worksheet predates the camera, push and screening features; do not enter its answers.
+
 Status: DRAFT, evidence-based. **Not submitted.** Every declaration needs **OWNER/LEGAL CONFIRMATION**
 before it is entered in App Store Connect. Source of truth for the data: the Gate 2 data map
 (`docs/gate2/S4_PRIVACY_POLICY_DRAFTING_PACK.md`) and the code at the commit that adds this file.

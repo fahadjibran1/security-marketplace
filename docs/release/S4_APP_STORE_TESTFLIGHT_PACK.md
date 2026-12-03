@@ -1,5 +1,8 @@
 # S4 — App Store / TestFlight pack (Gate 4C)
 
+> **Superseded for 1.3.0 by `S4_IOS_APP_STORE_PREPARATION_1.3.0.md` (3 Dec 2026).** Since this pack was written, the
+> app became iPhone only (no iPad screenshots), and the S4 privacy, terms and account-deletion pages went live.
+
 Status: DRAFT FOR OWNER REVIEW. Nothing has been created or submitted in App Store Connect. No reviewer
 credentials are recorded here — the owner enters them in App Store Connect only.
 
