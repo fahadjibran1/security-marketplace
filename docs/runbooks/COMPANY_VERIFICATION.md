@@ -11,6 +11,20 @@ Use this when deciding a company in **Platform Admin → Company verification**.
 - Never describe an approved company as "SIA approved", "accredited" or "vetted by S4" unless that has been checked separately.
 - The app does not record ACS status. Approval does not depend on it unless S4 policy changes.
 
+## Evidence checklist (S4-003)
+
+Record the structured checks on the company verification page before approving:
+
+1. Companies House (or equivalent register) status, the company number checked, and the check date.
+2. Authorised representative name, role and verification status.
+3. Reviewer confirmation that those mandatory checks are complete.
+4. Licences and accreditations (SIA ACS, insurance, ISO) when supplied, with expiry dates. These are recorded; they are not S4 approval and they are not required unless S4 policy says so.
+5. Supporting document references and the next review date.
+
+A company is never described as verified unless those evidence-backed checks are complete. Companies that were already approved when structured evidence was introduced keep their live approval and are flagged **Legacy approval — evidence review needed**.
+
+A rejected company cannot be approved directly. It corrects its details, asks S4 to reconsider, and the evidence is reviewed again. If an approved company changes its name, company number or address, it returns to pending for re-review.
+
 ## Before approving a pending company
 
 1. **Name and number:** look up the company number on the Companies House register. Check that:

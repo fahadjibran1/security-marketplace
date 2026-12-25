@@ -106,7 +106,7 @@ async function main() {
 
   try {
     await test('M77-01-IDENTIFIER-AND-ORDER', async () => {
-      assert.equal(allFiles.length, 78, 'exactly 78 migration files');
+      assert.equal(allFiles.length, 79, 'exactly 79 migration files');
       assert.equal(allFiles[75], '1720900000023-AddCompanyVerification.ts', 'Migration 76 comes just before 77');
       assert.equal(allFiles[76], '1720900000024-AddPlatformAdminMfa.ts', 'Migration 77 = 1720900000024 (Migration 78 follows it)');
       assert.equal((await ledger()).at(-1), MIGRATION_76);
@@ -159,7 +159,7 @@ async function main() {
     await test('M77-04-NO-DRIFT', async () => {
       const drift = (await ds.driver.createSchemaBuilder().log()).upQueries.map((x) => x.query);
       // Migration 78 (1720900000025, certified by m78-migration.spec.ts) follows: its demonstration columns are not drift here.
-      const m78 = /^ALTER TABLE "companies" ADD "isDemo" |^ALTER TABLE "guard_profiles" ADD "demoCompanyId" /;
+      const m78 = /^ALTER TABLE "companies" ADD "isDemo" |^ALTER TABLE "guard_profiles" ADD "demoCompanyId" |^CREATE TABLE "company_verification_records" |^ALTER TABLE "company_verification_records" /;
       const semantic = drift.filter((x) => !m78.test(x) &&
         /CREATE TABLE|DROP TABLE|CREATE TYPE|DROP TYPE|ALTER TYPE|ALTER TABLE.*ALTER COLUMN|ALTER TABLE.*DROP COLUMN|ALTER TABLE.*ADD "/i.test(x));
       assert.deepEqual(semantic, [], `semantic drift (the release gate would fail):\n${semantic.join('\n')}`);

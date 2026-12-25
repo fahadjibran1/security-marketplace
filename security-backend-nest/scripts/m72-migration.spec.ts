@@ -136,7 +136,7 @@ async function main() {
       assert.deepEqual(applied.map((m) => m.name), [MIGRATION_72], 'only 72 is pending on a 71 database');
       // S4 1.2.1: Migration 73 (1720900000020, certified by m73-migration.spec.ts) now follows 72 in the repository; this spec
       // still migrates exactly through 72, so 72 is the last migration applied here.
-      assert.equal(allFiles.length, 78);
+      assert.equal(allFiles.length, 79);
       assert.equal(allFiles[69], '1720900000016-AddPatrolEvidenceStorage.ts');
       assert.equal(allFiles[70], '1720900000017-AddPatrolSweepReconciliation.ts', 'Migration 71 comes just before 72');
       assert.equal(allFiles[71], '1720900000018-AddPatrolSyncRecoveryGrants.ts');
@@ -277,7 +277,7 @@ async function main() {
       const m76 = /^CREATE TYPE "(public"\.")?company_verification_status_enum"|^ALTER TABLE "companies" ADD "(verificationStatus|verificationNote|verificationDecidedAt)" /;
       // Migrations 77 (1720900000024, m77-migration.spec.ts) and 78 (1720900000025, m78-migration.spec.ts) follow: the
       // platform_admin_mfa table and the demonstration columns are not drift here.
-      const m77 = /^CREATE TABLE "platform_admin_mfa" |^ALTER TABLE "platform_admin_mfa" |^ALTER TABLE "companies" ADD "isDemo" |^ALTER TABLE "guard_profiles" ADD "demoCompanyId" /;
+      const m77 = /^CREATE TABLE "platform_admin_mfa" |^ALTER TABLE "platform_admin_mfa" |^ALTER TABLE "companies" ADD "isDemo" |^ALTER TABLE "guard_profiles" ADD "demoCompanyId" |^CREATE TABLE "company_verification_records" |^ALTER TABLE "company_verification_records" /;
       const semantic = drift.filter((x) => !m76.test(x) && !m77.test(x) && !m73.test(x) && !m74.test(x) && !m75.test(x) &&
         /CREATE TABLE|DROP TABLE|CREATE TYPE|DROP TYPE|ALTER TYPE|ALTER TABLE.*ALTER COLUMN|ALTER TABLE.*DROP COLUMN|ALTER TABLE.*ADD "/i.test(x));
       assert.deepEqual(semantic, [], `semantic drift (the release gate would fail):\n${semantic.join('\n')}`);

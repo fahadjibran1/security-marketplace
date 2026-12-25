@@ -36,6 +36,7 @@ import { CompanyMembership } from '../src/company-membership/entities/company-me
 import { CompanyInvitation } from '../src/company-membership/entities/company-invitation.entity';
 
 import { Company } from '../src/company/entities/company.entity';
+import { CompanyVerificationRecord } from '../src/company/entities/company-verification-record.entity';
 import { User } from '../src/user/entities/user.entity';
 
 import { IncidentModule } from '../src/incident/incident.module';
@@ -76,6 +77,7 @@ test('DI-BOOT-1: AuditLogModule compiles — CompanyMembershipService resolved',
   })
     .overrideProvider(getRepositoryToken(AuditLog)).useValue(mockRepo)
     .overrideProvider(getRepositoryToken(Company)).useValue(mockRepo)
+    .overrideProvider(getRepositoryToken(CompanyVerificationRecord)).useValue(mockRepo)
     .overrideProvider(getRepositoryToken(User)).useValue(mockRepo)
     .overrideProvider(getRepositoryToken(CompanyMembership)).useValue(mockRepo)
     .overrideProvider(getRepositoryToken(CompanyInvitation)).useValue(mockRepo)
