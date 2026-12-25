@@ -23,6 +23,8 @@ export const VERIFICATION_STATUS_LABEL: Record<CompanyVerificationStatus, string
   suspended: 'Suspended',
 };
 
+export const LEGACY_APPROVAL_LABEL = 'Legacy approval — evidence review needed';
+
 export type VerificationTone = 'info' | 'success' | 'warning' | 'danger';
 
 export const VERIFICATION_STATUS_TONE: Record<CompanyVerificationStatus, VerificationTone> = {
@@ -65,7 +67,7 @@ export function verificationActionsFor(status: CompanyVerificationStatus | strin
     case 'pending_verification': return [ACTION.approve, ACTION.reject];
     case 'approved': return [ACTION.suspend];
     case 'suspended': return [ACTION.reinstate, ACTION.reject];
-    case 'rejected': return [ACTION.approve];
+    case 'rejected': return [];
     default: return [];
   }
 }
@@ -97,6 +99,36 @@ export function verificationConfirmation(action: VerificationAction, companyName
   }
 }
 
+export interface CompanyVerificationLicence {
+  kind: string;
+  reference: string;
+  expiresAt?: string | null;
+  notes?: string | null;
+}
+
+export interface CompanyVerificationRecord {
+  id?: number | null;
+  companyId?: number;
+  companiesHouseStatus?: string | null;
+  companiesHouseNumberChecked?: string | null;
+  companiesHouseCheckedAt?: string | null;
+  companiesHouseReference?: string | null;
+  representativeName?: string | null;
+  representativeRole?: string | null;
+  representativeVerificationStatus?: string | null;
+  licences?: CompanyVerificationLicence[];
+  supportingDocumentReferences?: string | null;
+  supportingNotes?: string | null;
+  reviewDueAt?: string | null;
+  evidenceVerified?: boolean;
+  checklistComplete?: boolean;
+  reviewerUserId?: number | null;
+  reviewedAt?: string | null;
+  reviewerDecisionNote?: string | null;
+  legacyEvidenceReviewRequired?: boolean;
+  evidenceGaps?: string[];
+}
+
 export interface AdminVerificationCompany {
   id: number;
   name: string;
@@ -108,6 +140,39 @@ export interface AdminVerificationCompany {
   verificationDecidedAt?: string | null;
   registeredAt?: string | null;
   owner?: { id: number; email: string; phone?: string | null } | null;
+  evidenceVerified?: boolean;
+  checklistComplete?: boolean;
+  legacyEvidenceReviewRequired?: boolean;
+  reviewDueAt?: string | null;
+  verificationRecord?: CompanyVerificationRecord | null;
+}
+
+/** Never call a company Verified unless the evidence-backed checks are complete. */
+export function verificationDisplayLabel(company: Pick<AdminVerificationCompany, 'verificationStatus' | 'legacyEvidenceReviewRequired' | 'evidenceVerified'>): string {
+  if (company.legacyEvidenceReviewRequired && (company.verificationStatus === 'approved' || company.verificationStatus === 'suspended')) {
+    return LEGACY_APPROVAL_LABEL;
+  }
+  if (company.verificationStatus === 'approved' && company.evidenceVerified) return 'Approved';
+  return VERIFICATION_STATUS_LABEL[company.verificationStatus] ?? String(company.verificationStatus);
+}
+
+export function verificationDisplayTone(company: Pick<AdminVerificationCompany, 'verificationStatus' | 'legacyEvidenceReviewRequired'>): VerificationTone {
+  if (company.legacyEvidenceReviewRequired && (company.verificationStatus === 'approved' || company.verificationStatus === 'suspended')) return 'warning';
+  return VERIFICATION_STATUS_TONE[company.verificationStatus] ?? 'info';
+}
+
+export function mandatoryEvidenceGaps(record: CompanyVerificationRecord | null | undefined): string[] {
+  if (!record) return ['verification record', 'Companies House check', 'authorised representative check', 'reviewer confirmation'];
+  const gaps: string[] = [];
+  const filled = (value: unknown) => typeof value === 'string' && value.trim().length > 0;
+  if (record.companiesHouseStatus !== 'verified') gaps.push('Companies House check');
+  if (!filled(record.companiesHouseNumberChecked)) gaps.push('company number checked');
+  if (!record.companiesHouseCheckedAt) gaps.push('Companies House check date');
+  if (!filled(record.representativeName)) gaps.push('authorised representative name');
+  if (!filled(record.representativeRole)) gaps.push('authorised representative role');
+  if (record.representativeVerificationStatus !== 'verified') gaps.push('authorised representative check');
+  if (record.evidenceVerified !== true) gaps.push('reviewer confirmation');
+  return gaps;
 }
 
 export type VerificationListFilter = CompanyVerificationStatus | 'all';
@@ -154,6 +219,8 @@ export interface VerificationHistoryEntry {
 /** One line of the verification history in plain words. */
 export function verificationHistoryTitle(entry: VerificationHistoryEntry): string {
   if (entry.action === 'company.verification_reconsideration_requested') return 'Company asked S4 to reconsider';
+  if (entry.action === 'company.verification_evidence_updated') return 'Verification evidence updated';
+  if (entry.action === 'company.verification_re_review_required') return 'Returned to pending after identity change';
   const to = entry.toStatus;
   if (to === 'approved') return entry.fromStatus === 'suspended' ? 'Reinstated' : 'Approved';
   if (to === 'rejected') return 'Rejected';
@@ -167,6 +234,7 @@ export function verificationDecisionError(status: number | undefined, code: stri
   if (code === 'COMPANY_VERIFICATION_CHANGED') return 'This company\'s verification changed while you were deciding. The list has been reloaded; check it and decide again.';
   if (code === 'COMPANY_VERIFICATION_TRANSITION_NOT_ALLOWED') return 'That decision is not available for this company\'s current state. The list has been reloaded.';
   if (code === 'COMPANY_VERIFICATION_REASON_REQUIRED') return 'A reason is required to reject or suspend a company.';
+  if (code === 'COMPANY_VERIFICATION_EVIDENCE_REQUIRED') return 'Record the Companies House check, the authorised representative check and your reviewer confirmation before approving.';
   if (status === 403) return 'Only an S4 Platform Admin can decide company verification.';
   if (status === 404) return 'This company no longer exists.';
   return fallback;

@@ -159,10 +159,10 @@ async function main() {
   const with76 = new DataSource({
     ...base,
     entities: [],
-    migrations: allFiles.filter((f) => Number(f.split('-')[0]) <= 1720900000013 || f.startsWith('1720900000023-') || f.startsWith('1720900000024-') || f.startsWith('1720900000025-')).map((f) => path.join(migrationsDir, f)),
+    migrations: allFiles.filter((f) => Number(f.split('-')[0]) <= 1720900000013 || f.startsWith('1720900000023-') || f.startsWith('1720900000024-') || f.startsWith('1720900000025-') || f.startsWith('1720900000030-')).map((f) => path.join(migrationsDir, f)),
   } as never);
   await with76.initialize();
-  assert.deepEqual((await with76.runMigrations({ transaction: 'each' })).map((m) => m.name), ['AddCompanyVerification1720900000023', 'AddPlatformAdminMfa1720900000024', 'AddDemonstrationDesignation1720900000025']);
+  assert.deepEqual((await with76.runMigrations({ transaction: 'each' })).map((m) => m.name), ['AddCompanyVerification1720900000023', 'AddPlatformAdminMfa1720900000024', 'AddDemonstrationDesignation1720900000025', 'AddCompanyVerificationRecords1720900000030']);
   assert.equal(Number((await with76.query(`SELECT count(*) n FROM companies WHERE "verificationStatus" <> 'approved'`))[0].n), 0,
     'existing companies are approved');
   await with76.destroy();
