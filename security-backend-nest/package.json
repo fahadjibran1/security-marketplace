@@ -140,7 +140,8 @@
     "test:gate2-migration": "ts-node -r tsconfig-paths/register scripts/gate2-migration.spec.ts",
     "test:monitoring-privacy": "ts-node -r tsconfig-paths/register scripts/monitoring-privacy.spec.ts",
     "test:m79": "ts-node -r tsconfig-paths/register scripts/m79-migration.spec.ts",
-    "test:guard-email-correction": "ts-node -r tsconfig-paths/register scripts/guard-email-correction.spec.ts"
+    "test:guard-email-correction": "ts-node -r tsconfig-paths/register scripts/guard-email-correction.spec.ts",
+    "test:admin-overview": "ts-node -r tsconfig-paths/register scripts/admin-overview.spec.ts"
   },
   "dependencies": {
     "@fontsource/inter": "5.2.8",
