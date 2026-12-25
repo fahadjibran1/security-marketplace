@@ -1143,12 +1143,12 @@ export function GuardScreeningJourney({ onBack, scrollViewRef }: { onBack: () =>
             status={sectionStatus("checks")}
             title="SIA & Right to Work"
             rows={[
-              ["SIA licence", guard?.siaLicenseNumber || guard?.siaLicenceNumber],
-              ["SIA expiry", guard?.siaExpiryDate ? dateLabel(guard.siaExpiryDate) : null],
+              ["Declared SIA licence", guard?.siaLicenseNumber || guard?.siaLicenceNumber],
+              ["Declared SIA expiry", guard?.siaExpiryDate ? dateLabel(guard.siaExpiryDate) : null],
               ["SIA document", latestEvidence("sia")?.originalFileName || (evidenceSettled("sia") ? "Uploaded" : null)],
               ["SIA check", verificationLabel(data.siaRegisterVerification)],
-              ["Right to Work", guard?.rightToWorkStatus],
-              ["Right to Work expiry", guard?.rightToWorkExpiryDate ? dateLabel(guard.rightToWorkExpiryDate) : null],
+              ["Declared Right to Work", guard?.rightToWorkStatus],
+              ["Declared Right to Work expiry", guard?.rightToWorkExpiryDate ? dateLabel(guard.rightToWorkExpiryDate) : null],
               ["Right to Work document", latestEvidence("right_to_work")?.originalFileName || (evidenceSettled("right_to_work") ? "Uploaded" : null)],
               ["Right to Work check", verificationLabel(data.rightToWorkVerification)],
             ]}
@@ -1157,7 +1157,7 @@ export function GuardScreeningJourney({ onBack, scrollViewRef }: { onBack: () =>
             onEdit={() => setEditingChecks(true)}
           >
             <Text style={s.sectionHeading}>Candidate compliance information</Text>
-            <Text style={s.note}>This is the authoritative place to maintain your SIA and Right to Work information. Uploading evidence does not verify it.</Text>
+            <Text style={s.note}>This is the authoritative place to maintain your SIA and Right to Work information. These details are self-declared (unverified) until a reviewer completes the SIA register check or the Right to Work check. Uploading evidence does not verify it.</Text>
             <Field label="SIA licence number (16 digits)" value={compliance.siaLicenseNumber} set={(v) => setCompliance({...compliance,siaLicenseNumber:v})} />
             <Field label="SIA licence expiry date (DD/MM/YYYY)" value={compliance.siaExpiryDate} set={(v) => setCompliance({...compliance,siaExpiryDate:v})} />
             <Field label="Right to Work status / type" value={compliance.rightToWorkStatus} set={(v) => setCompliance({...compliance,rightToWorkStatus:v})} />
@@ -1165,15 +1165,15 @@ export function GuardScreeningJourney({ onBack, scrollViewRef }: { onBack: () =>
             <Action disabled={!canCorrectCompliance||busy} label="Save SIA & Right to Work information" onPress={() => act(() => updateMyScreeningCompliance({siaLicenseNumber:compliance.siaLicenseNumber.trim()||undefined,siaExpiryDate:compliance.siaExpiryDate?screeningDateToIso(compliance.siaExpiryDate):null,rightToWorkStatus:compliance.rightToWorkStatus.trim()||null,rightToWorkExpiryDate:compliance.rightToWorkExpiryDate?screeningDateToIso(compliance.rightToWorkExpiryDate):null}),"Compliance information saved. Authoritative remediation has been refreshed.")} />
             <StatusCards
               items={[
-                ["SIA licence number",guard?.siaLicenseNumber||guard?.siaLicenceNumber?"Provided":"Not provided"],
-                ["SIA licence expiry",guard?.siaExpiryDate?dateLabel(guard.siaExpiryDate):"Not provided"],
+                ["Declared SIA licence number",guard?.siaLicenseNumber||guard?.siaLicenceNumber?"Provided":"Not provided"],
+                ["Declared SIA licence expiry",guard?.siaExpiryDate?dateLabel(guard.siaExpiryDate):"Not provided"],
                 ["SIA evidence", evidenceState(data, "sia")],
                 [
                   "SIA register verification",
                   verificationLabel(data.siaRegisterVerification),
                 ],
                 [
-                  "Right to Work information",
+                  "Declared Right to Work information",
                   guard?.rightToWorkStatus||"Not provided",
                 ],
                 [
@@ -1189,9 +1189,9 @@ export function GuardScreeningJourney({ onBack, scrollViewRef }: { onBack: () =>
             <Text style={s.sectionHeading}>SIA licence</Text>
             <SectionState
               status={requirementStatus("sia_expiry")}
-              complete="SIA licence expiry date supplied"
-              awaiting="SIA licence expiry date supplied"
-              action="SIA licence expiry date required"
+              complete="Declared SIA licence expiry date supplied"
+              awaiting="Declared SIA licence expiry date supplied"
+              action="Declared SIA licence expiry date required"
               detail={requirementMessage("sia_expiry")}
             />
             <SectionState
@@ -1221,9 +1221,9 @@ export function GuardScreeningJourney({ onBack, scrollViewRef }: { onBack: () =>
             <Text style={s.sectionHeading}>Right to Work</Text>
             <SectionState
               status={requirementStatus("rtw_status")}
-              complete="Right to Work information supplied"
-              awaiting="Right to Work information supplied"
-              action="Right to Work information required"
+              complete="Declared Right to Work information supplied"
+              awaiting="Declared Right to Work information supplied"
+              action="Declared Right to Work information required"
               detail={requirementMessage("rtw_status")}
             />
             <SectionState
