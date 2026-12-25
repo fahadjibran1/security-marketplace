@@ -140,7 +140,7 @@ async function main() {
   } as never);
   await migrator.initialize();
   const migrated = await migrator.runMigrations({ transaction: 'each' });
-  assert.equal(migrated[migrated.length - 1]?.name, 'AddDemonstrationDesignation1720900000025', 'the head is Migration 78 (AddDemonstrationDesignation, demonstration designation; 77 = Platform Admin two-step verification)');
+  assert.equal(migrated[migrated.length - 1]?.name, 'AddGuardEmailCorrection1720900000026', 'the head is Migration 79 (AddGuardEmailCorrection, Guard email correction; 78 = demonstration designation)');
   await migrator.destroy();
 
   const { AppModule } = await import('../src/app.module');

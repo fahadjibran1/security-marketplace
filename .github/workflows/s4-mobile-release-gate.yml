@@ -335,6 +335,9 @@ jobs:
       - name: Verify account lifecycle journeys
         run: npm run test:account-lifecycle
 
+      - name: Verify Guard email correction and registration confirmation
+        run: npm run test:guard-email-correction-ui
+
       # Public release: the S4 Privacy, Terms, Support and Account Deletion links on every account and sign-in surface
       # (one constants module, one support address), the client portal deletion request, and the Platform Admin
       # account-deletion queue rendered with the real reconciler.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ApiError, formatApiErrorMessage, resetPassword, verifyEmailAddress } from '../services/api';
+import { ApiError, confirmEmailChange, formatApiErrorMessage, resetPassword, verifyEmailAddress } from '../services/api';
 import { AccountLink, validateNewPassword } from '../components/account/accountLinks';
 import { brand, colors, control, radii, spacing, typography } from '../theme';
 
@@ -15,6 +15,7 @@ type Phase = 'form' | 'working' | 'done' | 'failed';
 const INVALID_LINK = {
   'reset-password': 'This password reset link is invalid or has expired. Request a new one from the S4 sign-in screen.',
   'verify-email': 'This verification link is invalid or has expired. Request a new one from the S4 sign-in screen.',
+  'confirm-email-change': 'This email correction link is invalid or has expired. Ask S4 support to send a new one.',
   // App routes /join-company to StaffInvitationScreen, never here; listed so every link kind has a message.
   'join-company': 'This invitation link is invalid or has expired. Ask the person who invited you to send a new invitation.',
 } as const;
@@ -28,7 +29,7 @@ const INVALID_LINK = {
 export function AccountLinkScreen({ link, onDone }: AccountLinkScreenProps) {
   // Held in a ref and dropped after use: the URL no longer carries it (see takeAccountLink).
   const tokenRef = useRef<string | null>(link.token);
-  const [phase, setPhase] = useState<Phase>(link.token ? (link.kind === 'verify-email' ? 'working' : 'form') : 'failed');
+  const [phase, setPhase] = useState<Phase>(link.token ? (link.kind === 'verify-email' || link.kind === 'confirm-email-change' ? 'working' : 'form') : 'failed');
   const [message, setMessage] = useState<string | null>(link.token ? null : INVALID_LINK[link.kind]);
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -36,17 +37,18 @@ export function AccountLinkScreen({ link, onDone }: AccountLinkScreenProps) {
   function failWith(error: unknown) {
     // Every refusal of the link itself is a 400 with the generic message; anything else is shown as-is.
     setMessage(
-      error instanceof ApiError && error.status === 400 && link.kind === 'verify-email'
-        ? INVALID_LINK['verify-email']
+      error instanceof ApiError && error.status === 400 && (link.kind === 'verify-email' || link.kind === 'confirm-email-change')
+        ? INVALID_LINK[link.kind]
         : formatApiErrorMessage(error, INVALID_LINK[link.kind]),
     );
   }
 
   useEffect(() => {
-    if (link.kind !== 'verify-email' || !tokenRef.current) return;
+    if ((link.kind !== 'verify-email' && link.kind !== 'confirm-email-change') || !tokenRef.current) return;
     const token = tokenRef.current;
     tokenRef.current = null;
-    verifyEmailAddress(token)
+    const redeem = link.kind === 'confirm-email-change' ? confirmEmailChange(token) : verifyEmailAddress(token);
+    redeem
       .then((result) => { setMessage(result.message); setPhase('done'); })
       .catch((error) => { failWith(error); setPhase('failed'); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,7 +77,7 @@ export function AccountLinkScreen({ link, onDone }: AccountLinkScreenProps) {
     }
   }
 
-  const title = link.kind === 'reset-password' ? 'Choose a new password' : 'Verify your email address';
+  const title = link.kind === 'reset-password' ? 'Choose a new password' : link.kind === 'confirm-email-change' ? 'Confirm your new email address' : 'Verify your email address';
 
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
@@ -103,6 +105,7 @@ export function AccountLinkScreen({ link, onDone }: AccountLinkScreenProps) {
         ) : null}
 
         {link.kind === 'verify-email' && phase === 'working' ? <Text style={styles.caption}>Verifying your email address…</Text> : null}
+        {link.kind === 'confirm-email-change' && phase === 'working' ? <Text style={styles.caption}>Confirming your new email address…</Text> : null}
 
         {phase === 'done' || phase === 'failed' ? (
           <Pressable accessibilityRole="button" onPress={onDone} style={styles.primary}>
