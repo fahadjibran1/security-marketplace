@@ -138,7 +138,8 @@
     "test:gate2": "ts-node -r tsconfig-paths/register scripts/gate2-account-lifecycle.spec.ts",
     "test:account-deletion-requests": "ts-node -r tsconfig-paths/register scripts/account-deletion-requests.spec.ts",
     "test:gate2-migration": "ts-node -r tsconfig-paths/register scripts/gate2-migration.spec.ts",
-    "test:monitoring-privacy": "ts-node -r tsconfig-paths/register scripts/monitoring-privacy.spec.ts"
+    "test:monitoring-privacy": "ts-node -r tsconfig-paths/register scripts/monitoring-privacy.spec.ts",
+    "test:admin-overview": "ts-node -r tsconfig-paths/register scripts/admin-overview.spec.ts"
   },
   "dependencies": {
     "@fontsource/inter": "5.2.8",

@@ -4,6 +4,7 @@ import { GuardProfileCompanyResponseDto } from './guard-profile-company-response
 import { CompanyMembershipRole } from '../../company-membership/company-membership-types';
 import { CompanyGuardStatus } from '../../company-guard/entities/company-guard.entity';
 import { GuardProfileAdminResponseDto } from './guard-profile-admin-response.dto';
+import { hasSiaLicence, isAdminGuardProfileComplete } from '../guard-profile-completeness';
 
 export function toGuardDto(entity: GuardProfile): GuardProfileGuardResponseDto {
   return {
@@ -95,6 +96,10 @@ export function toAdminDto(entity: GuardProfile): GuardProfileAdminResponseDto {
     rightToWorkStatus: entity.rightToWorkStatus ?? null,
     rightToWorkExpiryDate: entity.rightToWorkExpiryDate ?? null,
     notes: entity.notes ?? null,
+    createdAt: entity.user.createdAt,
+    isEmailVerified: entity.user.isEmailVerified,
+    hasSia: hasSiaLicence(entity),
+    profileComplete: isAdminGuardProfileComplete(entity),
     user: {
       id: entity.user.id,
       email: entity.user.email,
