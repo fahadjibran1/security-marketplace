@@ -169,6 +169,20 @@ async function main() {
     const admin = await session(adminEmail, adminPassword);
     const decide = (companyId: number, status: string, reason?: string, token = admin.token) =>
       api('PUT', `/admin/companies/${companyId}/verification`, token, reason === undefined ? { status } : { status, reason });
+    const recordEvidence = async (companyId: number, companyNumber: string) => {
+      const saved = await api('PUT', `/admin/companies/${companyId}/verification/evidence`, admin.token, {
+        companiesHouseStatus: 'verified',
+        companiesHouseNumberChecked: companyNumber,
+        companiesHouseCheckedAt: new Date().toISOString(),
+        companiesHouseReference: 'Companies House register',
+        representativeName: 'Authorised Representative',
+        representativeRole: 'Director',
+        representativeVerificationStatus: 'verified',
+        evidenceVerified: true,
+        reviewerDecisionNote: 'Mandatory checks recorded.',
+      });
+      assert.equal(saved.status, 200, `record evidence: ${errText(saved)}`);
+    };
 
     // ── S03: registration, pending ──
     const alpha = await registerCompany('alpha');
@@ -290,6 +304,10 @@ async function main() {
     expectNotApproved(await ops.job(), 'pending_verification', 'reconsidering: still cannot operate', 'new_operations');
     pass('S03-RECONSIDERATION: a rejected company asks for reconsideration and waits as pending; audited');
 
+    const zeroCheck = await decide(alphaId, 'approved');
+    assert.equal(zeroCheck.status, 400, 'approval with zero checks is refused');
+    assert.equal(zeroCheck.body.code, 'COMPANY_VERIFICATION_EVIDENCE_REQUIRED');
+    await recordEvidence(alphaId, (await api('GET', '/companies/me', alpha.token)).body.companyNumber);
     const approved = await decide(alphaId, 'approved');
     assert.equal(approved.status, 200, errText(approved));
     const client = await ops.client();
@@ -382,6 +400,7 @@ async function main() {
     pass('S01-ADMIN-UNCHANGED: a platform administrator still reads the full job');
 
     const beta = await registerCompany('beta');
+    await recordEvidence(beta.companyId!, (await api('GET', '/companies/me', beta.token)).body.companyNumber);
     assert.equal((await decide(beta.companyId!, 'approved')).status, 200);
     assert.equal((await api('GET', `/jobs/${jobId}`, beta.token)).status, 404, 'another company cannot read the job');
     assert.ok(!(await api('GET', '/jobs', beta.token)).body.some((j: any) => j.id === jobId), 'nor list it');
@@ -587,6 +606,7 @@ async function main() {
     // S4-CV-01: two administrators deciding at once. Exactly one decision applies; the other gets a 409 and changes nothing.
     const raceCo = await registerCompany('race');
     const raceId = raceCo.companyId!;
+    await recordEvidence(raceId, (await api('GET', '/companies/me', raceCo.token)).body.companyNumber);
     const [first, second] = await Promise.all([
       decide(raceId, 'approved'),
       decide(raceId, 'rejected', 'Concurrent decision test'),

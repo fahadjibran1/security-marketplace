@@ -54,9 +54,10 @@ async function main() {
 
   try {
     await test('M79-01-IDENTIFIER-AND-ORDER', async () => {
-      assert.equal(allFiles.length, 79, 'exactly 79 migration files');
+      assert.equal(allFiles.length, 80, 'exactly 80 migration files');
       assert.equal(allFiles[77], '1720900000025-AddDemonstrationDesignation.ts', 'Migration 78 comes just before 79');
-      assert.equal(allFiles[78], '1720900000026-AddGuardEmailCorrection.ts', 'Migration 79 = 1720900000026 and is the last');
+      assert.equal(allFiles[78], '1720900000026-AddGuardEmailCorrection.ts', 'Migration 79 = 1720900000026');
+      assert.equal(allFiles[79], '1720900000030-AddCompanyVerificationRecords.ts', 'Migration 80 = 1720900000030 and is the last');
       assert.equal((await ledger()).at(-1), MIGRATION_78);
       const applied = await ds.runMigrations({ transaction: 'each' });
       assert.deepEqual(applied.map((m) => m.name), [MIGRATION_79]);
@@ -72,7 +73,9 @@ async function main() {
 
     await test('M79-03-NO-DRIFT', async () => {
       const drift = (await ds.driver.createSchemaBuilder().log()).upQueries.map((x) => x.query);
-      const semantic = drift.filter((x) =>
+      // Migration 80 follows: its verification-records table is not drift at 79.
+      const m80 = /company_verification_records/;
+      const semantic = drift.filter((x) => !m80.test(x) &&
         /CREATE TABLE|DROP TABLE|CREATE TYPE|DROP TYPE|ALTER TYPE|ALTER TABLE.*ALTER COLUMN|ALTER TABLE.*DROP COLUMN|ALTER TABLE.*ADD "/i.test(x));
       assert.deepEqual(semantic, [], `semantic drift:\n${semantic.join('\n')}`);
     });

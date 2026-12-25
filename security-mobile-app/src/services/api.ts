@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { isUatBuild, resolveApiBaseUrl, resolveUatApiBaseUrl } from './api-base-url';
 import type { TimesheetHistoryItem } from './timesheetReview';
 import type { CompanyTeam, TeamInvitation, TeamRole } from '../components/company/companyTeam';
-import type { AdminVerificationCompany, CompanyVerificationStatus, VerificationHistoryEntry } from '../navigation/company-verification';
+import type { AdminVerificationCompany, CompanyVerificationRecord, CompanyVerificationStatus, VerificationHistoryEntry } from '../navigation/company-verification';
 import type { AdminMfaChallenge, AdminMfaEnrollmentRequired, AdminMfaEnrolmentSetup, AdminMfaStatus } from '../navigation/admin-mfa';
 import {
   Attachment,
@@ -1042,6 +1042,14 @@ export function decideCompanyVerification(companyId: number, status: CompanyVeri
   return request<AdminVerificationCompany>(`/admin/companies/${companyId}/verification`, {
     method: 'PUT',
     body: JSON.stringify(trimmed ? { status, reason: trimmed } : { status }),
+  });
+}
+
+/** Platform Admin: save the structured verification checklist. Approval is a separate decision. */
+export function saveCompanyVerificationEvidence(companyId: number, evidence: CompanyVerificationRecord) {
+  return request<AdminVerificationCompany>(`/admin/companies/${companyId}/verification/evidence`, {
+    method: 'PUT',
+    body: JSON.stringify(evidence),
   });
 }
 

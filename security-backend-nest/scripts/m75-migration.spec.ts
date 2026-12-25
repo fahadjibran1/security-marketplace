@@ -139,7 +139,7 @@ async function main() {
     assert.ok(rows74.patrol_runs.length === 240 && rows74.shifts.length === 60, 'seeded');
 
     await test('M75-01-IDENTIFIER-AND-ORDER', async () => {
-      assert.equal(allFiles.length, 79, 'exactly 79 migration files');
+      assert.equal(allFiles.length, 80, 'exactly 80 migration files');
       assert.equal(allFiles[73], '1720900000021-AddPatrolSiteSetup.ts', 'Migration 74 comes just before 75');
       assert.equal(allFiles[74], '1720900000022-AddPatrolMonitorIndexes.ts', 'Migration 75 = 1720900000022');
       assert.equal(allFiles[75], '1720900000023-AddCompanyVerification.ts', 'Migration 76 follows 75 and is certified by m76-migration.spec.ts');
@@ -367,7 +367,8 @@ async function main() {
       // platform_admin_mfa table and the demonstration columns are not drift here.
       const m77 = /^CREATE TABLE "platform_admin_mfa" |^ALTER TABLE "platform_admin_mfa" |^ALTER TABLE "companies" ADD "isDemo" |^ALTER TABLE "guard_profiles" ADD "demoCompanyId" /;
       const m79 = /guard_email_corrections|"targetEmail"/;
-      const semantic = drift.filter((x) => !m76.test(x) && !m77.test(x) && !m79.test(x) &&
+      const m80 = /^CREATE TABLE "company_verification_records" |^ALTER TABLE "company_verification_records" /;
+      const semantic = drift.filter((x) => !m76.test(x) && !m77.test(x) && !m79.test(x) && !m80.test(x) &&
         /CREATE TABLE|DROP TABLE|CREATE TYPE|DROP TYPE|ALTER TYPE|ALTER TABLE.*ALTER COLUMN|ALTER TABLE.*DROP COLUMN|ALTER TABLE.*ADD "/i.test(x));
       assert.deepEqual(semantic, [], `semantic drift (the release gate would fail):\n${semantic.join('\n')}`);
       const ours = drift.filter((x) => NEW_INDEXES.some((n) => x.includes(`"${n}"`)));

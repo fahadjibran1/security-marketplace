@@ -16,9 +16,9 @@
  *     it must differ from the production database host in production-read.env; strict TLS with the staging CA;
  *     S4_STAGING_SEED_CONFIRM must equal "s4-staging-db".
  *   - local: the host must be 127.0.0.1 / localhost.
- *   - any target: no Supabase or pooler host; the migration ledger must hold exactly 79 entries ending in
- *     AddGuardEmailCorrection1720900000026 (Migration 79, Guard email correction; Migration 78 =
- *     AddDemonstrationDesignation1720900000025 comes just before it) — the same head as this repository's own
+ *   - any target: no Supabase or pooler host; the migration ledger must hold exactly 80 entries ending in
+ *     AddCompanyVerificationRecords1720900000030 (Migration 80, company verification evidence; Migration 79 =
+ *     AddGuardEmailCorrection1720900000026 comes just before it) — the same head as this repository's own
  *     migrations, which is checked too, so the in-process app and the database always agree; the users table must be
  *     EMPTY (seed once; reset to re-seed). --recover-logins applies the same ledger check before it boots the app.
  * Logins are written only to a git-ignored file (~/.s4-pilot-secrets/staging-uat.env for staging) and are never
@@ -53,8 +53,8 @@ const STAGING_HOST = 'dpg-dbbq13afngtc73a5ls20-a.oregon-postgres.render.com';
 const STAGING_DB = 's4_staging';
 const STAGING_API = 'https://security-marketplace-api-staging.onrender.com';
 const CONFIRM = 's4-staging-db';
-const EXPECTED_MIGRATIONS = 79;
-const LAST_MIGRATION = 'AddGuardEmailCorrection1720900000026';
+const EXPECTED_MIGRATIONS = 80;
+const LAST_MIGRATION = 'AddCompanyVerificationRecords1720900000030';
 const SECRETS = path.join(os.homedir(), '.s4-pilot-secrets');
 
 const args = process.argv.slice(2);
@@ -204,7 +204,10 @@ async function platformAdminId(app: any): Promise<number> {
 
 async function approveSyntheticCompany(app: any, adminId: number, companyId: number) {
   const { CompanyVerificationService } = await import('../src/company/verification/company-verification.service');
-  const decided = await app.get(CompanyVerificationService).decide({ sub: adminId, role: 'admin' } as any, companyId, 'approved' as any, null);
+  const verification = app.get(CompanyVerificationService);
+  const company = await verification.get(companyId);
+  await verification.saveEvidence({ sub: adminId, role: 'admin' } as any, companyId, verification.completeEvidenceFixture(company.companyNumber));
+  const decided = await verification.decide({ sub: adminId, role: 'admin' } as any, companyId, 'approved' as any, null);
   if (decided.verificationStatus !== 'approved') throw new Error(`company ${companyId} was not approved (${decided.verificationStatus})`);
   console.log(`  company ${companyId} approved by the platform administrator (audited company.verification_changed)`);
 }

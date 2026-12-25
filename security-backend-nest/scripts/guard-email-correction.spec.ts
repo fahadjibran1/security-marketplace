@@ -49,7 +49,7 @@ async function main() {
   });
   await ds.initialize();
   const applied = await ds.runMigrations({ transaction: 'each' });
-  assert.equal(applied.at(-1)?.name, 'AddGuardEmailCorrection1720900000026', 'the head is Migration 79');
+  assert.equal(applied.at(-1)?.name, 'AddCompanyVerificationRecords1720900000030', 'the head is Migration 80');
 
   const { User } = await import('../src/user/entities/user.entity');
   const { GuardProfile } = await import('../src/guard-profile/entities/guard-profile.entity');

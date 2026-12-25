@@ -81,7 +81,7 @@ async function main() {
   assert.ok(applied.some((m) => m.name === 'AddAccountLifecycleAndVerificationTokens1720900000007'), 'Migration 61 applied');
   assert.ok(applied.some((m) => m.name === 'AddGuardComplianceChecks1720900000008'), 'Migration 62 applied');
   assert.ok(applied.some((m) => m.name === 'AddComplianceLapseAlerts1720900000009'), 'Migration 63 applied');
-  assert.equal(applied[applied.length - 1]?.name, 'AddGuardEmailCorrection1720900000026', 'the head is Migration 79 (AddGuardEmailCorrection, Guard email correction; 78 = demonstration designation)');
+  assert.equal(applied[applied.length - 1]?.name, 'AddCompanyVerificationRecords1720900000030', 'the head is Migration 80 (AddCompanyVerificationRecords, company verification evidence; 79 = Guard email correction)');
 
   const { User, UserRole, UserStatus } = await import('../src/user/entities/user.entity');
   const { GuardProfile } = await import('../src/guard-profile/entities/guard-profile.entity');

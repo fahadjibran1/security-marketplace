@@ -289,7 +289,7 @@ async function main() {
   const migrate = new DataSource({ ...base, entities: [], migrations: allFiles.map((f) => path.join(migrationsDir, f)), dropSchema: true } as never);
   await migrate.initialize();
   const migrated = await migrate.runMigrations({ transaction: 'each' });
-  assert.equal(migrated[migrated.length - 1]?.name, 'AddGuardEmailCorrection1720900000026', 'the head is Migration 79 (AddGuardEmailCorrection, Guard email correction; 78 = demonstration designation)');
+  assert.equal(migrated[migrated.length - 1]?.name, 'AddCompanyVerificationRecords1720900000030', 'the head is Migration 80 (AddCompanyVerificationRecords, company verification evidence; 79 = Guard email correction)');
   await migrate.destroy();
 
   const { AppModule } = await import('../src/app.module');
