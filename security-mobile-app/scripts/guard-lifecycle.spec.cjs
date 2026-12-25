@@ -15,11 +15,20 @@ assert.equal(isGuardProfileComplete(complete), true);
 assert.equal(isGuardProfileComplete({ ...complete, siaExpiryDate: null }), false);
 assert.equal(isGuardProfileComplete({ ...complete, rightToWorkStatus: 'visa', rightToWorkExpiryDate: null }), false);
 assert.equal(getGuardVettingLabel(null), 'Not started');
-assert.equal(getGuardVettingLabel({ complianceStatus: 'valid', documents: [], blockingReasons: [] }), 'Vetted');
+assert.equal(getGuardVettingLabel({ complianceStatus: 'valid', documents: [], blockingReasons: [] }), 'Complete');
+assert.equal(getGuardVettingLabel({ complianceStatus: 'expiring', documents: [], blockingReasons: [] }), 'Expiring soon');
 assert.equal(getGuardVettingLabel({ complianceStatus: 'expired', documents: [], blockingReasons: [] }), 'Expired');
 assert.equal(getGuardVettingLabel({ complianceStatus: 'invalid', documents: [], blockingReasons: [] }), 'Not started');
 const uploaded = ['sia_licence', 'right_to_work'].map((type) => ({ type, uploadCompletedAt: '2026-01-01', verified: false }));
 assert.equal(getGuardVettingLabel({ complianceStatus: 'invalid', documents: uploaded, blockingReasons: ['not verified'], siaExpiryDate: '2035-01-01', rightToWorkStatus: 'permanent' }), 'Ready for review');
+// Self-declared SIA/RTW plus company-clicked documents must never render as S4 screening "Vetted".
+for (const summary of [
+  { complianceStatus: 'valid', documents: [], blockingReasons: [], siaExpiryDate: '2035-01-01', rightToWorkStatus: 'permanent' },
+  { complianceStatus: 'expiring', documents: uploaded.map((document) => ({ ...document, verified: true })), blockingReasons: [], siaExpiryDate: '2035-01-01', rightToWorkStatus: 'visa' },
+  { complianceStatus: 'valid', documents: uploaded, blockingReasons: [] },
+]) {
+  assert.doesNotMatch(getGuardVettingLabel(summary), /Vetted/i);
+}
 assert.equal(getGuardWorkEligibilityLabel({ assignable: false }), 'Not eligible');
 assert.equal(getGuardWorkEligibilityLabel({ assignable: true }), 'Eligible');
 
@@ -34,4 +43,4 @@ assert.match(panel, /SIA evidence/);
 assert.match(panel, /Right-to-work evidence/);
 assert.doesNotMatch(panel, /uploaded.*Vetted|Vetted.*uploaded/i);
 
-console.log(JSON.stringify({ event: 'guard_lifecycle_ui_tests_passed', tests: 15 }));
+console.log(JSON.stringify({ event: 'guard_lifecycle_ui_tests_passed', tests: 18 }));
