@@ -304,15 +304,17 @@ export function ComplianceGuardDrawerBody(props: ComplianceGuardDrawerBodyProps)
         <>
           {/* ── SIA ───────────────────────────────────────────────────── */}
           <Section title="SIA licence">
-            <Row label="Number"><Text style={styles.value}>{summary.siaLicenceNumber || '—'}</Text></Row>
-            <Row label="Expiry"><Text style={styles.value}>{formatUkDate(summary.siaExpiryDate)}</Text></Row>
+            <Text style={styles.hint}>Declared by the Guard, for reference only. This is self-declared (unverified) until a company check is recorded.</Text>
+            <Row label="Declared number"><Text style={styles.value}>{summary.siaLicenceNumber || '—'}</Text></Row>
+            <Row label="Declared expiry"><Text style={styles.value}>{formatUkDate(summary.siaExpiryDate)}</Text></Row>
             <Row label="Assessment"><StatusBadge label={sia.label} tone={sia.tone} size="small" /></Row>
           </Section>
 
           {/* ── Right to work ─────────────────────────────────────────── */}
           <Section title="Right to work">
-            <Row label="Status"><Text style={styles.value}>{summary.rightToWorkStatus || '—'}</Text></Row>
-            <Row label="Expiry"><Text style={styles.value}>{formatUkDate(summary.rightToWorkExpiryDate)}</Text></Row>
+            <Text style={styles.hint}>Declared by the Guard, for reference only. This is self-declared (unverified) until a company check is recorded.</Text>
+            <Row label="Declared status"><Text style={styles.value}>{summary.rightToWorkStatus || '—'}</Text></Row>
+            <Row label="Declared expiry"><Text style={styles.value}>{formatUkDate(summary.rightToWorkExpiryDate)}</Text></Row>
             <Row label="Assessment"><StatusBadge label={rtw.label} tone={rtw.tone} size="small" /></Row>
           </Section>
         </>
