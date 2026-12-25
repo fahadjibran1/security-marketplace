@@ -490,6 +490,7 @@ const ALLOWED_AUTOMATIC = {
   },
   'src/screens/AccountLinkScreen.tsx': {
     verifyEmailAddress: 'opening the emailed verification link IS the user action; the token is single-use and idempotent',
+    confirmEmailChange: 'opening the emailed email-correction link IS the user action; the token is single-use and idempotent',
   },
   'src/components/company/CompanyShiftAmendmentDrawer.tsx': {
     assessShiftAmendment: 'a POST dry run while the operator types a proposed end; the backend writes no row, notification or audit',

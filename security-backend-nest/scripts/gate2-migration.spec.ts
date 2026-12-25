@@ -86,7 +86,7 @@ async function main() {
       assert.equal(applied.length, 61, `61 migrations apply to a fresh database (got ${applied.length})`);
       assert.equal(applied[59].name, MIGRATION_60);
       assert.equal(applied[60].name, MIGRATION_61, 'Migration 61 is the subject');
-      assert.equal(allMigrationFiles.length, 78, 'exactly 78 migration files');
+      assert.equal(allMigrationFiles.length, 79, 'exactly 79 migration files');
       assert.deepEqual(
         allMigrationFiles.slice(61),
         ['1720900000008-AddGuardComplianceChecks.ts', '1720900000009-AddComplianceLapseAlerts.ts', '1720900000010-AddShiftAmendments.ts', '1720900000011-AddWelfarePushReminders.ts', '1720900000012-AddGuardNotificationDispatches.ts', '1720900000013-AddManualAttendance.ts', '1720900000014-AddPatrolManagement.ts', '1720900000015-AddPatrolScheduling.ts', '1720900000016-AddPatrolEvidenceStorage.ts', '1720900000017-AddPatrolSweepReconciliation.ts', '1720900000018-AddPatrolSyncRecoveryGrants.ts', '1720900000020-AddPatrolScheduleSuccessors.ts', '1720900000021-AddPatrolSiteSetup.ts', '1720900000022-AddPatrolMonitorIndexes.ts', '1720900000023-AddCompanyVerification.ts', '1720900000024-AddPlatformAdminMfa.ts', '1720900000025-AddDemonstrationDesignation.ts'],

@@ -1,13 +1,13 @@
 /**
- * Emailed account links on the S4 web app: /reset-password?token=…, /verify-email?token=… and /join-company?token=…
- * (a company staff invitation).
+ * Emailed account links on the S4 web app: /reset-password?token=…, /verify-email?token=…,
+ * /confirm-email-change?token=… and /join-company?token=… (a company staff invitation).
  *
  * Pure so the certification suite executes it. The token is read once, then immediately removed from the
  * address bar (history.replaceState) so it is not kept in browser history, bookmarks, screenshots of the
  * URL, or a Referer header — the screen holds it in memory only for as long as it needs it.
  */
 
-export type AccountLinkKind = 'reset-password' | 'verify-email' | 'join-company';
+export type AccountLinkKind = 'reset-password' | 'verify-email' | 'confirm-email-change' | 'join-company';
 
 export interface AccountLink {
   kind: AccountLinkKind;
@@ -21,6 +21,7 @@ export const PASSWORD_MAX_LENGTH = 128;
 const PATHS: Record<string, AccountLinkKind> = {
   '/reset-password': 'reset-password',
   '/verify-email': 'verify-email',
+  '/confirm-email-change': 'confirm-email-change',
   '/join-company': 'join-company',
 };
 

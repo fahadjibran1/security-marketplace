@@ -16,6 +16,7 @@ import { User } from '../../user/entities/user.entity';
 export enum VerificationTokenPurpose {
   PASSWORD_RESET = 'password_reset',
   EMAIL_VERIFICATION = 'email_verification',
+  EMAIL_CHANGE = 'email_change',
 }
 
 export const VERIFICATION_TOKEN_PURPOSES: readonly string[] = Object.values(VerificationTokenPurpose);
@@ -52,6 +53,13 @@ export class UserVerificationToken {
   @Index('UQ_user_verification_tokens_token_hash', { unique: true })
   @Column({ type: 'varchar', length: 64 })
   tokenHash!: string;
+
+  /**
+   * For email_change tokens: the replacement address the link was sent to. Null for every other purpose.
+   * Redemption refuses a token whose target no longer matches the pending correction.
+   */
+  @Column({ type: 'varchar', length: 320, nullable: true })
+  targetEmail?: string | null;
 
   @Column({ type: 'timestamptz' })
   expiresAt!: Date;
