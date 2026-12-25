@@ -537,7 +537,7 @@ export async function login(email: string, password: string): Promise<AuthSessio
     // unknown property would make an older deployment reject the login with 400. A header lets a
     // new app run against an old backend — it just gets today's response and no refresh token.
     headers: { 'x-s4-client': 'mobile' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email: email.trim(), password }),
   });
 
   // Platform Admin two-step verification: nothing is signed in yet; the caller asks for the code (or enrolment).
@@ -592,7 +592,7 @@ export function disableAdminMfa(code: string) {
 export async function clientLogin(email: string, password: string) {
   const session = await request<AuthSession>('/auth/client-login', {
     method: 'POST',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email: email.trim(), password }),
   });
 
   const normalizedSession = normalizeSession(session);
@@ -610,7 +610,7 @@ export interface RegistrationPending {
 export async function register(payload: RegisterPayload): Promise<AuthSession | RegistrationPending> {
   const result = await request<AuthSession | RegistrationPending>('/auth/register', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, email: payload.email.trim() }),
   });
 
   if (isRegistrationPending(result)) return result;
@@ -657,6 +657,13 @@ export function resetPassword(token: string, newPassword: string) {
 
 export function verifyEmailAddress(token: string) {
   return request<AccountMessage & { emailVerified: boolean }>('/auth/verify-email', {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  });
+}
+
+export function confirmEmailChange(token: string) {
+  return request<AccountMessage & { emailChanged: boolean }>('/auth/confirm-email-change', {
     method: 'POST',
     body: JSON.stringify({ token }),
   });
@@ -753,6 +760,61 @@ export interface AdminDeletionCompletion {
 
 export function listAccountDeletionRequests() {
   return request<AdminDeletionRequest[]>('/admin/account-deletion-requests');
+}
+
+export type EmailCorrectionVerificationMethod = 'sia_licence_and_identity' | 'phone_and_identity' | 'in_person' | 'other_verified';
+
+export interface GuardEmailCorrectionRecord {
+  id: number;
+  userId: number;
+  guardId: number;
+  currentEmail: string;
+  replacementEmail: string;
+  verificationMethod: string;
+  identityConfirmed: boolean;
+  reason: string;
+  status: string;
+  initiatedByAdminId: number;
+  expiresAt: string;
+  completedAt: string | null;
+  createdAt: string;
+  isEmailVerified: boolean;
+  siaLicenseNumber: string;
+  fullName: string;
+}
+
+export interface GuardEmailCorrectionLookup {
+  userId: number;
+  guardId: number;
+  fullName: string;
+  email: string;
+  siaLicenseNumber: string;
+  isEmailVerified: boolean;
+  emailVerificationRequired: boolean;
+  status: string;
+  pendingCorrection: GuardEmailCorrectionRecord | null;
+}
+
+export function listGuardEmailCorrections() {
+  return request<GuardEmailCorrectionRecord[]>('/admin/guard-email-corrections');
+}
+
+export function lookupGuardForEmailCorrection(q: string) {
+  return request<GuardEmailCorrectionLookup[]>(`/admin/guard-email-corrections/lookup?q=${encodeURIComponent(q.trim())}`);
+}
+
+export function initiateGuardEmailCorrection(payload: {
+  userId: number;
+  guardId: number;
+  replacementEmail: string;
+  verificationMethod: EmailCorrectionVerificationMethod;
+  identityConfirmed: true;
+  reason: string;
+}) {
+  return request<GuardEmailCorrectionRecord>('/admin/guard-email-corrections', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
 /** The read-only summary shown before completing a user's request. */

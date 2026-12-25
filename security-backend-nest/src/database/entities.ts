@@ -1,5 +1,6 @@
 import { AuthSession } from '../auth/entities/auth-session.entity';
 import { UserVerificationToken } from '../auth/entities/user-verification-token.entity';
+import { GuardEmailCorrection } from '../auth/entities/guard-email-correction.entity';
 import { PlatformAdminMfa } from '../auth/entities/platform-admin-mfa.entity';
 import { AttendanceEvent } from '../attendance/entities/attendance.entity';
 import { Assignment } from '../assignment/entities/assignment.entity';
@@ -114,6 +115,8 @@ export const appEntities = [
   UserVerificationToken,
   // Platform Admin two-step verification (Migration 77)
   PlatformAdminMfa,
+  // Guard email correction (Migration 79)
+  GuardEmailCorrection,
   // Patrol Management (Migration 68)
   ...patrolEntities,
 ];

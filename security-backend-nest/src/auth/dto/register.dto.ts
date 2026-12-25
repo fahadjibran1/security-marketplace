@@ -1,4 +1,6 @@
+import { Transform } from 'class-transformer';
 import { IsEmail, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
+import { trimEmail } from '../email-normalize';
 
 export enum PublicRegistrationRole {
   COMPANY = 'company',
@@ -7,6 +9,7 @@ export enum PublicRegistrationRole {
 }
 
 export class RegisterDto {
+  @Transform(({ value }) => (typeof value === 'string' ? trimEmail(value) : value))
   @IsEmail()
   email!: string;
 

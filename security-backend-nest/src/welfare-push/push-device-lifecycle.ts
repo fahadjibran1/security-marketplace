@@ -8,7 +8,7 @@
  */
 type Manager = { query: (sql: string, parameters?: unknown[]) => Promise<unknown> };
 
-export async function revokePushDevicesForUser(manager: Manager, userId: number, reason: 'password_change'): Promise<void> {
+export async function revokePushDevicesForUser(manager: Manager, userId: number, reason: 'password_change' | 'email_change'): Promise<void> {
   await manager.query(
     `UPDATE push_devices SET "revokedAt" = now(), "revokedReason" = $2 WHERE "userId" = $1 AND "revokedAt" IS NULL`,
     [userId, reason],
