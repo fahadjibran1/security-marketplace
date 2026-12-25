@@ -8,6 +8,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
 import { AccountDeletionAdminModule } from './auth/account-deletion-admin.module';
+import { AdminOverviewModule } from './admin-overview/admin-overview.module';
 import { CompanyModule } from './company/company.module';
 import { GuardProfileModule } from './guard-profile/guard-profile.module';
 import { JobModule } from './job/job.module';
@@ -138,6 +139,7 @@ import { CompanyStaffModule } from './company-staff/company-staff.module';
     CompanyVerificationModule,
     DemonstrationModule,
     AccountDeletionAdminModule,
+    AdminOverviewModule,
     CompanyStaffModule,
   ],
   controllers: [HealthController],
