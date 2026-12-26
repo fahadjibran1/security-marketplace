@@ -128,7 +128,7 @@ async function main() {
     await test('M66-01-A-65-DATABASE-MIGRATES-TO-66-AND-66-IS-LAST', () => {
       assert.equal(applied.length, 1, 'only 66 is pending on a 65 database');
       assert.equal(applied[0].name, MIGRATION_66);
-      assert.equal(allFiles.length, 78);
+      assert.equal(allFiles.length, 80);
       assert.equal(allFiles[65], '1720900000012-AddGuardNotificationDispatches.ts');
       assert.equal(allFiles[66], '1720900000013-AddManualAttendance.ts', 'Migration 67 follows 66 and is certified by m67-migration.spec.ts');
       assert.equal(allFiles[67], '1720900000014-AddPatrolManagement.ts', 'Migration 68 follows 67 and is certified by m68-migration.spec.ts');
@@ -299,7 +299,9 @@ async function main() {
       // Migrations 77 (1720900000024, m77-migration.spec.ts) and 78 (1720900000025, m78-migration.spec.ts) follow: the
       // platform_admin_mfa table and the demonstration columns are not drift here.
       const m77 = /^CREATE TABLE "platform_admin_mfa" |^ALTER TABLE "platform_admin_mfa" |^ALTER TABLE "companies" ADD "isDemo" |^ALTER TABLE "guard_profiles" ADD "demoCompanyId" /;
-      const semantic = drift.filter((x) => !m76.test(x) && !m77.test(x) && !m67.test(x) && !m68.test(x) && !m69.test(x) && !m70.test(x) && !m71.test(x) && !m72.test(x) && !m74.test(x) && !m75.test(x) &&
+      const m79 = /guard_email_corrections|"targetEmail"/;
+      const m80 = /^CREATE TABLE "company_verification_records" |^ALTER TABLE "company_verification_records" /;
+      const semantic = drift.filter((x) => !m76.test(x) && !m77.test(x) && !m79.test(x) && !m80.test(x) && !m67.test(x) && !m68.test(x) && !m69.test(x) && !m70.test(x) && !m71.test(x) && !m72.test(x) && !m74.test(x) && !m75.test(x) &&
         /CREATE TABLE|DROP TABLE|CREATE TYPE|DROP TYPE|ALTER TYPE|ALTER TABLE.*ALTER COLUMN|ALTER TABLE.*DROP COLUMN|ALTER TABLE.*ADD "/i.test(x));
       assert.deepEqual(semantic, [], `semantic drift (the release gate would fail):\n${semantic.join('\n')}`);
       console.log(`      (diagnostic-only drift elsewhere, unchanged by 66: ${drift.length} statement(s))`);

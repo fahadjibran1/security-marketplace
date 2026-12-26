@@ -14,6 +14,11 @@ export class GuardProfileAdminResponseDto {
   rightToWorkStatus?: string | null;
   rightToWorkExpiryDate?: string | null;
   notes?: string | null;
+  /** Registration date of the Guard account (users.createdAt). */
+  createdAt!: Date;
+  isEmailVerified!: boolean;
+  hasSia!: boolean;
+  profileComplete!: boolean;
   user!: {
     id: number;
     email: string;

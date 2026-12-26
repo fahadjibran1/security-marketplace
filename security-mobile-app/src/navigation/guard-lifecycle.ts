@@ -10,10 +10,15 @@ export function isGuardProfileComplete(guard?: Partial<GuardProfile> | null): bo
   return NO_EXPIRY_RTW.includes(rightToWork) || Boolean(guard.rightToWorkExpiryDate);
 }
 
+/**
+ * Company/Guard compliance-file progress. This is never S4 screening: "Vetted" is reserved for an
+ * admin-completed screening status of VETTED, and must not be derived from self-declared SIA/RTW
+ * fields or from company-clicked document flags on this summary.
+ */
 export function getGuardVettingLabel(summary?: GuardComplianceSummary | null): string {
   if (!summary) return 'Not started';
-  if (summary.complianceStatus === 'valid') return 'Vetted';
-  if (summary.complianceStatus === 'expiring') return 'Vetted — expires soon';
+  if (summary.complianceStatus === 'valid') return 'Complete';
+  if (summary.complianceStatus === 'expiring') return 'Expiring soon';
   if (summary.complianceStatus === 'expired') return 'Expired';
   const required = new Set(['sia_licence', 'right_to_work']);
   const completed = summary.documents.filter((document) => document.uploadCompletedAt && required.has(String(document.type)));

@@ -181,6 +181,13 @@ async function main() {
     const P = await registerCompany('pending');      // stays pending
     const H = await registerCompany('genuinetwo');   // a second genuine company
     for (const c of [G, D, D2, H]) {
+      const number = (await api('GET', '/companies/me', c.token)).body.companyNumber;
+      const evidence = await api('PUT', `/admin/companies/${c.companyId}/verification/evidence`, adminNoMfa.token, {
+        companiesHouseStatus: 'verified', companiesHouseNumberChecked: number, companiesHouseCheckedAt: new Date().toISOString(),
+        representativeName: 'Authorised Representative', representativeRole: 'Director', representativeVerificationStatus: 'verified',
+        evidenceVerified: true,
+      });
+      assert.equal(evidence.status, 200, `evidence: ${errText(evidence)}`);
       const r = await api('PUT', `/admin/companies/${c.companyId}/verification`, adminNoMfa.token, { status: 'approved' });
       assert.equal(r.status, 200, `approve: ${errText(r)}`);
     }

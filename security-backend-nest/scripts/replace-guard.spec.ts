@@ -137,7 +137,7 @@ async function main() {
   const migrated = await migrator.runMigrations({ transaction: 'each' });
   // Replace Guard needs no schema change: Migration 66 already allows shift_replaced. Code at the #35 head runs over
   // exactly this database.
-  assert.equal(migrated[migrated.length - 1]?.name, 'AddDemonstrationDesignation1720900000025', 'the head is Migration 78 (AddDemonstrationDesignation, demonstration designation; 77 = Platform Admin two-step verification)');
+  assert.equal(migrated[migrated.length - 1]?.name, 'AddCompanyVerificationRecords1720900000030', 'the head is Migration 80 (AddCompanyVerificationRecords, company verification evidence; 79 = Guard email correction)');
   await migrator.destroy();
 
   const { AppModule } = await import('../src/app.module');

@@ -1,7 +1,8 @@
-import { Body, Controller, Get, NotFoundException, Param, ParseIntPipe, Patch, Post, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, NotFoundException, Param, ParseIntPipe, Patch, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
 import { GuardProfileService } from './guard-profile.service';
 import { CreateGuardProfileDto } from './dto/create-guard-profile.dto';
 import { UpdateGuardProfileDto } from './dto/update-guard-profile.dto';
+import { AdminGuardListQueryDto } from './dto/admin-guard-list-query.dto';
 import { toAdminDto, toCompanyDto, toGuardDto } from './dto/guard-profile-response.mappers';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -19,9 +20,9 @@ export class GuardProfileController {
 
   @Get()
   @Roles(UserRole.ADMIN, ...COMPANY_VIEW_ROLES)
-  async findAll(@CurrentUser() user: JwtPayload) {
+  async findAll(@CurrentUser() user: JwtPayload, @Query() query: AdminGuardListQueryDto) {
     if (user.role === UserRole.ADMIN) {
-      return (await this.guardService.findAll()).map(toAdminDto);
+      return (await this.guardService.findAllForAdmin(query.filter)).map(toAdminDto);
     }
     const entries = await this.guardService.findAllForCompanyUser(user);
     return entries.map(({ guard, access }) => toCompanyDto(guard, access));

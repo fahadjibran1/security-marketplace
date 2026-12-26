@@ -479,7 +479,7 @@ export function CompanyGuardsWorkspace({
               <TableHeaderCell label="Compliance" flex={1} />
               <TableHeaderCell label="Work Status" flex={1} />
               <TableHeaderCell label="S4 Screening" flex={1.2} />
-              <TableHeaderCell label="SIA" flex={1} />
+              <TableHeaderCell label="Declared SIA" flex={1} />
               <TableHeaderCell label="" width={48} />
             </TableHeader>
 
@@ -574,10 +574,13 @@ export function CompanyGuardsWorkspace({
                 <Text style={styles.drawerRowLabel}>Status</Text>
                 <StatusBadge label={qvCompliance.label} tone={qvCompliance.tone} size="small" />
               </View>
-              <DrawerRow label="SIA Expiry" value={siaExpiryLabel(qvGuard.siaExpiryDate)} />
+              <DrawerRow label="Declared SIA expiry" value={siaExpiryLabel(qvGuard.siaExpiryDate)} />
               {qvGuard.rightToWorkStatus ? (
-                <DrawerRow label="Right to Work" value={qvGuard.rightToWorkStatus} />
+                <DrawerRow label="Declared right to work" value={qvGuard.rightToWorkStatus} />
               ) : null}
+              <Text style={styles.drawerHint}>
+                SIA expiry and right-to-work status here are declared by the Guard and are self-declared (unverified) until a company check is recorded.
+              </Text>
               {qvCompliance.label === 'Unknown' && canViewCompliance ? (
                 <Text style={styles.drawerHint}>
                   Full compliance data not yet loaded. Use View Compliance for detail.

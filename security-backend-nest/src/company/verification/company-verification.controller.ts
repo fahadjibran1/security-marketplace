@@ -11,6 +11,7 @@ import { CompanyPermission } from '../../company-membership/company-membership-t
 import { CompanyVerificationStatus } from '../company-verification';
 import { CompanyVerificationService } from './company-verification.service';
 import { CompanyCapability, CompanyCapabilityRequired } from '../company-capability';
+import { SaveCompanyVerificationEvidenceDto } from '../dto/save-company-verification-evidence.dto';
 
 export class SetCompanyVerificationDto {
   @IsEnum(CompanyVerificationStatus)
@@ -61,6 +62,16 @@ export class CompanyVerificationController {
     @Body() dto: SetCompanyVerificationDto,
   ) {
     return this.verification.decide(user, companyId, dto.status, dto.reason);
+  }
+
+  /** Record the structured evidence checklist. Approval still happens only through PUT .../verification. */
+  @Put(':companyId/verification/evidence')
+  saveEvidence(
+    @CurrentUser() user: JwtPayload,
+    @Param('companyId', ParseIntPipe) companyId: number,
+    @Body() dto: SaveCompanyVerificationEvidenceDto,
+  ) {
+    return this.verification.saveEvidence(user, companyId, dto);
   }
 }
 

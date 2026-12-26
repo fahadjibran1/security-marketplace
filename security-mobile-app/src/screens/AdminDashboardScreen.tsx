@@ -16,9 +16,21 @@ import { formatScreeningDate, screeningDateToIso } from '../components/guard/scr
 import { colors } from '../theme';
 import { CompanyVerificationPanel } from '../components/admin/CompanyVerificationPanel';
 import { AdminSecurityPanel } from '../components/admin/AdminSecurityPanel';
-import { listAccountDeletionRequests, listCompanyVerification } from '../services/api';
+import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
+import { listAccountDeletionRequests, listCompanyVerification, type AdminGuardListFilter } from '../services/api';
 import { AccountDeletionRequestsPanel } from '../components/admin/AccountDeletionRequestsPanel';
+import { GuardEmailCorrectionPanel } from '../components/admin/GuardEmailCorrectionPanel';
+import { listGuardEmailCorrections } from '../services/api';
 import { S4LegalLinks } from '../components/account/S4LegalLinks';
+
+const GUARD_FILTERS: Array<{ key: AdminGuardListFilter; label: string }> = [
+  { key: 'all', label: 'All' },
+  { key: 'unverified_email', label: 'Unverified email' },
+  { key: 'incomplete_profile', label: 'Incomplete profile' },
+  { key: 'pending', label: 'Pending' },
+  { key: 'active', label: 'Active' },
+  { key: 'suspended', label: 'Suspended' },
+];
 
 // The reviewer workload. "Needs review" is the default: everything that can actually be progressed
 // right now, which is why it spans three derived buckets.
@@ -51,6 +63,7 @@ const loaders: Record<Exclude<AdminSection, 'overview'>, Loader> = {
   verification: () => listCompanyVerification('pending_verification'),
   // The deletion queue page loads itself; the overview counts the requests waiting.
   accountDeletion: listAccountDeletionRequests,
+  emailCorrection: listGuardEmailCorrections,
   notifications: listCompanyNotifications,
   health: async () => [{ id: 'live', name: 'Liveness', ...(await getHealthLive()) }, { id: 'ready', name: 'Readiness', ...(await getHealthReady()) }],
 };
@@ -61,8 +74,14 @@ function displayRow(section: Exclude<AdminSection, 'overview'>, value: unknown, 
   switch (section) {
     case 'verification': return { id, title: text(row.name), detail: text(row.verificationStatus) };
     case 'accountDeletion': return { id: `${text(row.kind)}-${id}`, title: text(row.email), detail: `${text(row.accountType)} · requested ${date(row.requestedAt)}` };
+    case 'emailCorrection': return { id, title: text(row.fullName, `Guard ${text(row.guardId)}`), detail: `${text(row.currentEmail)} → ${text(row.replacementEmail)} · ${text(row.status)}` };
     case 'companies': return { id, title: text(row.name), detail: `Company no. ${text(row.companyNumber)} · ${text(row.address)}` };
-    case 'guards': return { id, title: text(row.fullName), detail: `Account: ${text(row.user?.status, 'unknown')} · Profile: ${isGuardProfileComplete(row) ? 'Complete' : 'Incomplete'} · Vetting: company review required · Work eligibility: assessed per company`, status: `Account ${text(row.user?.status, 'unknown')}` };
+    case 'guards': {
+      const emailVerified = row.isEmailVerified ?? row.user?.isEmailVerified;
+      const profileComplete = row.profileComplete ?? isGuardProfileComplete(row);
+      const hasSia = row.hasSia ?? Boolean((row.siaLicenseNumber || row.siaLicenceNumber)?.trim());
+      return { id, title: text(row.fullName), detail: `Email: ${emailVerified ? 'Verified' : 'Unverified'} · Approval: ${text(row.approvalStatus, 'pending')} · Registered ${date(row.createdAt ?? row.user?.createdAt)} · SIA: ${hasSia ? 'Recorded' : 'Missing'} · Profile: ${profileComplete ? 'Complete' : 'Incomplete'} · Account: ${text(row.user?.status, 'unknown')} · Vetting: company review required · Work eligibility: assessed per company`, status: `Approval ${text(row.approvalStatus, 'pending')}` };
+    }
     case 'sites': return { id, title: text(row.name), detail: `${text(row.address)} · ${text(row.company?.name, 'Company not linked')}`, status: text(row.status) };
     case 'jobs': return { id, title: text(row.title), detail: `${text(row.company?.name, `Company ${text(row.companyId)}`)} · ${text(row.guardsRequired, '0')} guards`, status: text(row.status) };
     case 'applications': return { id, title: text(row.guard?.fullName, `Guard ${text(row.guardId)}`), detail: `${text(row.job?.title, `Job ${text(row.jobId)}`)} · Applied ${date(row.appliedAt)}`, status: text(row.status) };
@@ -86,7 +105,8 @@ export function AdminDashboardScreen() {
   const contentScroll=useRef<any>(null);
   const [section, setSection] = useState<AdminSection>('overview');
   const [rows, setRows] = useState<DisplayRow[]>([]);
-  const [overview, setOverview] = useState<{ section: AdminSection; count: number }[]>([]);
+  const [overviewNonce, setOverviewNonce] = useState(0);
+  const [guardFilter, setGuardFilter] = useState<AdminGuardListFilter>('all');
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -123,24 +143,23 @@ export function AdminDashboardScreen() {
     setLoading(true); setError(null);
     try {
       if (section === 'overview') {
-        const keys: Exclude<AdminSection, 'overview'>[] = ['verification', 'accountDeletion', 'companies', 'guards', 'sites', 'jobs', 'shifts', 'incidents', 'alerts', 'audit'];
-        const results = await Promise.all(keys.map((key) => loaders[key]()));
-        setOverview(keys.map((key, index) => ({ section: key, count: results[index].length })));
-      } else if (section === 'verification' || section === 'security' || section === 'accountDeletion') {
-        // CompanyVerificationPanel, AdminSecurityPanel and AccountDeletionRequestsPanel own their own loading and decisions.
+        // KPI counts come from GET /admin/overview inside AdminOverviewSection, never from full-list downloads.
+        setRows([]);
+      } else if (section === 'verification' || section === 'security' || section === 'accountDeletion' || section === 'emailCorrection') {
+        // CompanyVerificationPanel, AdminSecurityPanel, AccountDeletionRequestsPanel and GuardEmailCorrectionPanel own their own loading and decisions.
         setRows([]);
       } else if (section === 'screening') {
         // The reviewer queue has its own compact endpoint and its own effect; never load the full
         // screening applications here.
         setRows([]);
       } else {
-        const result = await loaders[section]();
+        const result = section === 'guards' ? await listGuards(guardFilter) : await loaders[section]();
         const nextRows=result.map((item, index) => displayRow(section, item, index));
         setRows(nextRows);
       }
     } catch (nextError) { setError(adminPortalError((nextError as { status?: number })?.status)); }
     finally { setLoading(false); }
-  }, [section]);
+  }, [section, guardFilter]);
 
   useEffect(() => { setQuery(''); setSelected(null); setReviewReason(''); setReviewReasonAction(null); setReviewFeedback(null); setReviewCategory(null); setInspectedEvidenceId(null); setVerificationConfirm(false); setReferencesOpen(false); setReferenceReviewId(null); load(); }, [load]);
   const loadQueue=useCallback(async(overrides:{filter?:ScreeningQueueFilter;q?:string}={})=>{
@@ -258,8 +277,9 @@ export function AdminDashboardScreen() {
   </ScrollView>;
 
   return <View style={[styles.shell, compact && styles.shellCompact]}>{imageViewer?<Modal transparent animationType="fade" onRequestClose={()=>setImageViewer(null)}><View style={styles.modalBackdrop}><View style={styles.imageModal}><Text style={styles.detailHeading}>{imageViewer.label}</Text><Image source={{uri:imageViewer.url}} resizeMode="contain" style={styles.evidenceImage}/><Text style={styles.rowDetail}>This short-lived private preview does not change verification state.</Text><Pressable style={styles.approveButton} onPress={()=>setImageViewer(null)}><Text style={styles.approveText}>Close preview</Text></Pressable></View></View></Modal>:null}{navigation}<ScrollView ref={contentScroll} style={styles.content} contentContainerStyle={styles.contentInner}>
-    <View style={styles.headingRow}><View style={styles.headingCopy}><Text style={styles.title}>{current.label}</Text><Text style={styles.subtitle}>Global Platform Admin view · RC1 authorized capability</Text></View>{section !== 'verification' && section !== 'security' ? <Pressable style={styles.refreshButton} onPress={load} disabled={loading}><Text style={styles.refreshText}>{loading ? 'Loading…' : 'Refresh'}</Text></Pressable> : null}</View>
-    {section === 'verification' ? <CompanyVerificationPanel /> : section === 'security' ? <AdminSecurityPanel /> : section === 'accountDeletion' ? <AccountDeletionRequestsPanel /> : <>
+    <View style={styles.headingRow}><View style={styles.headingCopy}><Text style={styles.title}>{current.label}</Text><Text style={styles.subtitle}>Global Platform Admin view · RC1 authorized capability</Text></View>{section !== 'verification' && section !== 'security' ? <Pressable style={styles.refreshButton} onPress={() => { if (section === 'overview') setOverviewNonce((value) => value + 1); else void load(); }} disabled={loading}><Text style={styles.refreshText}>{loading ? 'Loading…' : 'Refresh'}</Text></Pressable> : null}</View>
+    {section === 'overview' ? <AdminOverviewSection refreshKey={overviewNonce} onOpenSection={setSection} /> : null}
+    {section === 'verification' ? <CompanyVerificationPanel /> : section === 'security' ? <AdminSecurityPanel /> : section === 'accountDeletion' ? <AccountDeletionRequestsPanel /> : section === 'emailCorrection' ? <GuardEmailCorrectionPanel /> : <>
     {section !== 'overview' && !(section === 'screening' && selected) ? <TextInput accessibilityLabel={section === 'screening' ? 'Search Guards' : 'Search current admin view'} value={query} onChangeText={setQuery} placeholder={section === 'screening' ? 'Search Guards…' : 'Search this view'} style={styles.search} /> : null}
     {section === 'screening' && !selected ? <>
       <View style={styles.grid}>
@@ -286,8 +306,7 @@ export function AdminDashboardScreen() {
       {queue&&queue.total>queue.rows.length?<Text style={styles.reasonHelp}>Showing {queue.rows.length} of {queue.total}. Narrow with a filter or search.</Text>:null}
     </> : null}
     {error ? <View style={styles.errorBox}><Text style={styles.error}>{error}</Text><Pressable onPress={load}><Text style={styles.retry}>Retry</Text></Pressable></View> : null}
-    {section === 'overview' && loading ? <Text style={styles.loading}>Loading Platform Admin overview…</Text> : null}
-    {section === 'overview' && !error ? <View style={styles.grid}>{overview.map((metric) => { const item = ADMIN_NAV_ITEMS.find((entry) => entry.key === metric.section)!; return <Pressable key={metric.section} onPress={() => setSection(metric.section)} style={styles.metricCard}><Text style={styles.cardLabel}>{item.key === 'verification' ? 'Companies awaiting verification' : item.label}</Text><Text style={styles.cardValue}>{loading ? '—' : metric.count}</Text><Text style={styles.link}>Open view →</Text></Pressable>; })}</View> : null}
+    {section === 'guards' ? <View style={styles.filterRow}>{GUARD_FILTERS.map((option) => <Pressable key={option.key} accessibilityRole="button" accessibilityState={{ selected: option.key === guardFilter }} onPress={() => setGuardFilter(option.key)} style={[styles.filterChip, option.key === guardFilter && styles.filterChipActive]}><Text style={option.key === guardFilter ? styles.filterChipTextActive : styles.filterChipText}>{option.label}</Text></Pressable>)}</View> : null}
     {section === 'overview' ? <S4LegalLinks testID="admin-overview-legal-links" /> : null}
     {section !== 'overview' && section !== 'screening' && !loading && !error && visibleRows.length === 0 ? <View style={styles.empty}><Text style={styles.emptyTitle}>{query ? 'No matching records' : current.emptyLabel}</Text><Text style={styles.emptyText}>{query ? 'Clear or change the search term.' : 'This is expected for a freshly provisioned pilot database.'}</Text></View> : null}
     {section !== 'overview' && loading ? <Text style={styles.loading}>Loading {current.label.toLocaleLowerCase()}…</Text> : null}
