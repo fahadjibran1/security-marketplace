@@ -14,6 +14,7 @@ import type { Tone } from './profileOverview';
  *   - any other value needs an expiry date (the backend makes no further judgement about it).
  *
  * The expiry date is the Guard's own current record (getMyGuard, or the compliance summary built from the same row).
+ * Every description is labelled as self-declared (unverified): this is not an S4 screening check or a company check.
  *
  * Both lists are copied from that file, and scripts/guard-home-ux01.spec.cjs fails if they ever differ. Nothing here
  * decides eligibility: deployment still comes only from the backend's `assignable` flag and blocking reasons.
@@ -29,11 +30,11 @@ export interface RightToWorkDescription {
 export function rightToWorkStatusDescription(status: string | null | undefined, expiryDate: string | null | undefined): RightToWorkDescription {
   const value = String(status ?? '').trim().toLowerCase();
   if (!value) return { text: 'Status not added yet', tone: 'warning' };
-  if (RTW_NOT_VALID_STATUSES.includes(value)) return { text: 'Status recorded as not valid', tone: 'danger' };
-  if (RTW_NO_EXPIRY_STATUSES.includes(value)) return { text: 'Status recorded · no expiry date needed', tone: 'neutral' };
+  if (RTW_NOT_VALID_STATUSES.includes(value)) return { text: 'Self-declared as not valid (unverified)', tone: 'danger' };
+  if (RTW_NO_EXPIRY_STATUSES.includes(value)) return { text: 'Self-declared (unverified) · no expiry date needed', tone: 'neutral' };
   // Any other value (including an unrecognised code such as "Psw" or a typo) needs an expiry date. The backend does not
-  // say the status IS time-limited, so neither does the app: it states only that a status is recorded and its expiry.
+  // say the status IS time-limited, so neither does the app: it states only that a declaration is recorded and its expiry.
   return expiryDate
-    ? { text: `Status recorded · expiry ${profileDate(expiryDate)}`, tone: 'neutral' }
-    : { text: 'Status recorded · expiry date needed', tone: 'warning' };
+    ? { text: `Self-declared (unverified) · expiry ${profileDate(expiryDate)}`, tone: 'neutral' }
+    : { text: 'Self-declared · expiry date needed', tone: 'warning' };
 }

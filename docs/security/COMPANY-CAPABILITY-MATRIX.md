@@ -28,7 +28,7 @@ itself (409), since only a rejected company can ask.
 
 ## Routes
 
-122 mutating routes are reachable by company users.
+123 mutating routes are reachable by company users.
 
 ### `account` — approved, pending_verification, rejected, suspended
 
@@ -37,6 +37,7 @@ itself (409), since only a rejected company can ask.
 | POST | `/account/deletion/confirm` | AccountController.confirmDeletion |
 | POST | `/account/deletion/request` | AccountController.requestDeletion |
 | POST | `/auth/client-login` | AuthController.clientLogin |
+| POST | `/auth/confirm-email-change` | AccountRecoveryController.confirmEmailChange |
 | POST | `/auth/forgot-password` | AccountRecoveryController.forgotPassword |
 | POST | `/auth/login` | AuthController.login |
 | POST | `/auth/logout` | AuthController.logout |

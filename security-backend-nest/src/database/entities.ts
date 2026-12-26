@@ -1,5 +1,6 @@
 import { AuthSession } from '../auth/entities/auth-session.entity';
 import { UserVerificationToken } from '../auth/entities/user-verification-token.entity';
+import { GuardEmailCorrection } from '../auth/entities/guard-email-correction.entity';
 import { PlatformAdminMfa } from '../auth/entities/platform-admin-mfa.entity';
 import { AttendanceEvent } from '../attendance/entities/attendance.entity';
 import { Assignment } from '../assignment/entities/assignment.entity';
@@ -10,6 +11,7 @@ import { GuardAvailabilityRule } from '../availability/entities/guard-availabili
 import { Client } from '../client/entities/client.entity';
 import { ClientPortalUser } from '../client-portal-user/entities/client-portal-user.entity';
 import { Company } from '../company/entities/company.entity';
+import { CompanyVerificationRecord } from '../company/entities/company-verification-record.entity';
 import { CompanyGuard } from '../company-guard/entities/company-guard.entity';
 import { CompanyGuardInvitation } from '../company-guard/entities/company-guard-invitation.entity';
 import { ComplianceRecord } from '../compliance/entities/compliance-record.entity';
@@ -64,6 +66,7 @@ export const appEntities = [
   Client,
   ClientPortalUser,
   Company,
+  CompanyVerificationRecord,
   CompanyGuard,
   CompanyGuardInvitation,
   ComplianceRecord,
@@ -114,6 +117,8 @@ export const appEntities = [
   UserVerificationToken,
   // Platform Admin two-step verification (Migration 77)
   PlatformAdminMfa,
+  // Guard email correction (Migration 79)
+  GuardEmailCorrection,
   // Patrol Management (Migration 68)
   ...patrolEntities,
 ];

@@ -316,7 +316,7 @@ async function testCompanyFindByUserIdNeverResolvesAnotherTenant() {
       [companyA, companyB].find((company) => company.user.id === where.user.id) ?? null,
   };
 
-  const service = new CompanyService(companyRepo as any, {} as any);
+  const service = new CompanyService(companyRepo as any, {} as any, {} as any, {} as any);
 
   const resolvedForUserA = await service.findByUserId(1);
   const resolvedForUserB = await service.findByUserId(2);

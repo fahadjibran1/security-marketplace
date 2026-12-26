@@ -1,16 +1,27 @@
+import { Transform } from 'class-transformer';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { trimEmail } from '../email-normalize';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../password-policy';
 
 export class ForgotPasswordDto {
+  @Transform(({ value }) => (typeof value === 'string' ? trimEmail(value) : value))
   @IsEmail()
   @MaxLength(320)
   email!: string;
 }
 
 export class ResendVerificationDto {
+  @Transform(({ value }) => (typeof value === 'string' ? trimEmail(value) : value))
   @IsEmail()
   @MaxLength(320)
   email!: string;
+}
+
+export class ConfirmEmailChangeDto {
+  @IsString()
+  @MinLength(20, { message: 'This email correction link is invalid or has expired.' })
+  @MaxLength(512, { message: 'This email correction link is invalid or has expired.' })
+  token!: string;
 }
 
 /**

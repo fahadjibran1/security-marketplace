@@ -221,14 +221,16 @@ const FIXTURE = [
 
   await test('RIGHT TO WORK: indefinite is not "expired"/"missing"; missing, time-limited, expired and invalid are distinct', () => {
     const at = (status, expiry = null) => model.rightToWorkIndicator(summary(1, 'valid', { rightToWorkStatus: status, rightToWorkExpiryDate: expiry }), NOW);
-    for (const s of ['permanent', 'Settled', 'indefinite', 'british', 'citizen', 'no_expiry']) assert.equal(at(s).label, 'Indefinite', s);
-    assert.equal(at('permanent').tone, 'success');
+    for (const s of ['permanent', 'Settled', 'indefinite', 'british', 'citizen', 'no_expiry']) assert.equal(at(s).label, 'Declared · indefinite', s);
+    assert.equal(at('permanent').tone, 'neutral');
+    assert.equal(at('permanent').detail, 'Self-declared (unverified)');
     assert.equal(at('').label, 'Missing');
     assert.equal(at(null).label, 'Missing');
     assert.equal(at('share-code').label, 'No expiry date', 'a time-limited status without an expiry is flagged, not called indefinite');
     assert.equal(at('share-code', iso(-3)).label, 'Expired');
     assert.equal(at('share-code', iso(9)).label, 'Expires in 9 days');
-    assert.equal(at('share-code', iso(200)).label, 'Valid');
+    assert.equal(at('share-code', iso(200)).label, 'Declared');
+    assert.match(at('share-code', iso(200)).detail, /Self-declared \(unverified\)/);
     assert.equal(at('expired').label, 'Expired');
     for (const s of ['revoked', 'refused', 'suspended', 'invalid']) assert.equal(at(s).label, 'Invalid', s);
     assert.equal(at('permanent', iso(-2)).label, 'Expired', 'a recorded expiry on an indefinite status is still checked, as the backend does');

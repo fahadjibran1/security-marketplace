@@ -20,6 +20,7 @@
     "build:frontend": "tsc --noEmit",
     "test:role-routing": "node scripts/role-routing.spec.cjs",
     "test:admin-portal": "node scripts/admin-portal.spec.cjs",
+    "test:admin-overview-ui": "node scripts/admin-overview-ui.spec.cjs",
     "test:company-verification-ui": "node scripts/company-verification-ui.spec.cjs",
     "test:admin-mfa-ui": "node scripts/admin-mfa-ui.spec.cjs",
     "test:guard-lifecycle": "node scripts/guard-lifecycle.spec.cjs",
@@ -85,6 +86,7 @@
     "test:shift-offer-time": "node scripts/shift-offer-time.spec.cjs",
     "test:error-boundary": "node scripts/error-boundary.spec.cjs",
     "test:account-lifecycle": "node scripts/account-lifecycle-ui.spec.cjs",
+    "test:guard-email-correction-ui": "node scripts/guard-email-correction-ui.spec.cjs",
     "test:account-deletion-ui": "node scripts/account-deletion-ui.spec.cjs",
     "test:company-team": "node scripts/company-team.spec.cjs",
     "test:store-identity": "node scripts/store-identity.spec.cjs",
@@ -100,7 +102,8 @@
     "test:patrol-monitor-ui": "node scripts/patrol-monitor-ui.spec.cjs",
     "test:guard-patrols": "node scripts/guard-patrols.spec.cjs",
     "test:guard-home-ux01": "node scripts/guard-home-ux01.spec.cjs",
-    "test:guard-profile-foundations": "node scripts/guard-profile-foundations.spec.cjs"
+    "test:guard-profile-foundations": "node scripts/guard-profile-foundations.spec.cjs",
+    "test:s4-004-guard-wording": "node scripts/s4-004-guard-wording.spec.cjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",

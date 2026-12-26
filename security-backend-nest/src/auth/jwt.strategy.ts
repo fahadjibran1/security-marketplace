@@ -62,6 +62,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('User not found');
     }
 
+    // An email correction rewrites users.email. Access tokens issued for the previous address must stop
+    // working immediately, including web sessions that hold only an access token.
+    if (typeof payload.email === 'string' && payload.email !== user.email) {
+      throw new UnauthorizedException('Session is no longer valid');
+    }
+
     // A password reset ends every session, including web sessions that hold only an access token: a
     // token signed before the reset is no longer honoured. Compared at whole-second precision because
     // that is all iat carries, so a token signed in the same second as the reset is still accepted.

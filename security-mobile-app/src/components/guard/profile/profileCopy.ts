@@ -77,16 +77,20 @@ export const COMPLIANCE_COPY = {
   companyChecks: 'Each company you work for may also record its own SIA and right-to-work checks.',
   updateAction: 'Update in S4 screening file',
   updateActionAccessibilityLabel: 'Update your SIA licence or right to work in your optional S4 screening file',
+  /** Guard-facing: profile SIA and right-to-work values are the Guard's own declarations. */
+  declaredNote:
+    'SIA licence details, expiry dates and right-to-work details shown here are self-declared (unverified) until an S4 screening check or a company check verifies them.',
 } as const;
 
 /**
- * The compliance panel's check label, worded so it cannot be mistaken for S4 screening's "Vetted". The input is
- * exactly what getGuardVettingLabel (navigation/guard-lifecycle.ts) returns; that function is unchanged.
+ * The compliance panel's check label, worded so it cannot be mistaken for S4 screening's "Vetted".
+ * getGuardVettingLabel no longer returns "Vetted"; this mapping remains so a stale "Vetted" string
+ * from compliance status still cannot be shown as screening.
  */
 export function complianceChecksDisplayLabel(label: string): string {
-  if (label === 'Vetted') return 'Complete';
+  if (label === 'Vetted' || label === 'Complete') return 'Complete';
   // "Expiring" so StatusBadge's inferred tone is a warning, never the success green of "Complete".
-  if (label === 'Vetted — expires soon') return 'Expiring soon';
+  if (label === 'Vetted — expires soon' || label === 'Expiring soon') return 'Expiring soon';
   return label;
 }
 
