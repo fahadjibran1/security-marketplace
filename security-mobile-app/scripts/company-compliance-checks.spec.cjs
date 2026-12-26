@@ -161,7 +161,8 @@ test('Table indicators follow the company check, not the declaration', () => {
   assert.equal(model.siaIndicator(bad, NOW).label, 'Not confirmed');
   assert.equal(model.rightToWorkIndicator(bad, NOW).label, 'Expired');
   // Older API responses (no companyChecks) keep the previous reading.
-  assert.equal(model.rightToWorkIndicator(summary({ rightToWorkStatus: 'permanent' }), NOW).label, 'Indefinite');
+  assert.equal(model.rightToWorkIndicator(summary({ rightToWorkStatus: 'permanent' }), NOW).label, 'Declared · indefinite');
+  assert.equal(model.rightToWorkIndicator(summary({ rightToWorkStatus: 'permanent' }), NOW).detail, 'Self-declared (unverified)');
 });
 
 test('Blockers point managers at Record check, and others at a compliance manager', () => {
@@ -293,7 +294,8 @@ test('A follow-up check never carries an old restriction over; a correction show
 test('Previous backend (no companyChecks/requirements/warnings): the drawer falls back to the earlier read-only view', () => {
   const legacy = summary({ siaExpiryDate: '2030-01-01', rightToWorkStatus: 'permanent', blockingReasons: ['SIA licence document is not verified'] });
   assert.equal(model.siaIndicator(legacy, NOW).tone, 'neutral', 'declaration-based reading, as before');
-  assert.equal(model.rightToWorkIndicator(legacy, NOW).label, 'Indefinite');
+  assert.equal(model.rightToWorkIndicator(legacy, NOW).label, 'Declared · indefinite');
+  assert.match(model.siaIndicator(legacy, NOW).detail, /Self-declared \(unverified\)/);
   assert.deepEqual(checks.outstandingRequirements(legacy.requirements), []);
   assert.equal(checks.workRestrictionNotice(legacy), null);
   assert.ok(model.buildBlockers(legacy, true).every((b) => b.action === null || b.action.kind !== 'record_check'), 'no Record check action against an API that lacks it');

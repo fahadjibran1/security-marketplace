@@ -216,7 +216,7 @@ function expiryIndicator(expiry: string | null | undefined, now: Date): Indicato
 
 /**
  * Company view: since Migration 62 the company's own SIA check decides, not the Guard's declaration.
- * Older API responses (no companyChecks) keep the declaration-based reading below.
+ * Older API responses (no companyChecks) still read the Guard's declaration, and label it as such.
  */
 export function siaIndicator(summary: GuardComplianceSummary | null, now: Date = new Date()): Indicator {
   if (!summary) return { label: '—', tone: 'neutral' };
@@ -226,9 +226,10 @@ export function siaIndicator(summary: GuardComplianceSummary | null, now: Date =
     if (check.outcome !== 'confirmed') return { label: 'Not confirmed', detail: `Checked ${formatUkDate(check.checkDate)}`, tone: 'danger' };
     return expiryIndicator(check.expiryDate, now);
   }
-  if (!summary.siaLicenceNumber || !String(summary.siaLicenceNumber).trim()) return { label: 'Missing', tone: 'danger' };
-  if (!summary.siaExpiryDate) return { label: 'No expiry date', tone: 'danger' };
-  return expiryIndicator(summary.siaExpiryDate, now);
+  if (!summary.siaLicenceNumber || !String(summary.siaLicenceNumber).trim()) return { label: 'Missing', detail: 'Self-declared (unverified)', tone: 'danger' };
+  if (!summary.siaExpiryDate) return { label: 'No expiry date', detail: 'Self-declared (unverified)', tone: 'danger' };
+  const declared = expiryIndicator(summary.siaExpiryDate, now);
+  return { ...declared, detail: declared.detail ? `${declared.detail} · Self-declared (unverified)` : 'Self-declared (unverified)' };
 }
 
 /** Last four digits only — enough to tell Guards apart without putting the full licence number in the table. */
@@ -259,21 +260,23 @@ export function rightToWorkIndicator(summary: GuardComplianceSummary | null, now
       : { ...expiry, detail: `${expiry.detail ?? ''}${restricted}` || undefined };
   }
   const status = String(summary.rightToWorkStatus ?? '').trim().toLowerCase();
-  if (!status) return { label: 'Missing', tone: 'danger' };
+  if (!status) return { label: 'Missing', detail: 'Self-declared (unverified)', tone: 'danger' };
   if (RTW_INVALID_STATUSES.includes(status)) {
-    return { label: status === 'expired' ? 'Expired' : 'Invalid', detail: summary.rightToWorkStatus ?? undefined, tone: 'danger' };
+    return { label: status === 'expired' ? 'Expired' : 'Invalid', detail: `${summary.rightToWorkStatus ?? ''} · Self-declared (unverified)`.replace(/^ · /, ''), tone: 'danger' };
   }
   if (RTW_INDEFINITE_STATUSES.includes(status)) {
     // An indefinite status normally has no expiry; if one is recorded it is still checked, as the backend does.
     if (summary.rightToWorkExpiryDate) {
       const days = daysUntil(summary.rightToWorkExpiryDate, now);
-      if (days !== null && days < 0) return { label: 'Expired', detail: formatUkDate(summary.rightToWorkExpiryDate), tone: 'danger' };
+      if (days !== null && days < 0) return { label: 'Expired', detail: `${formatUkDate(summary.rightToWorkExpiryDate)} · Self-declared (unverified)`, tone: 'danger' };
     }
-    return { label: 'Indefinite', tone: 'success' };
+    return { label: 'Declared · indefinite', detail: 'Self-declared (unverified)', tone: 'neutral' };
   }
-  if (!summary.rightToWorkExpiryDate) return { label: 'No expiry date', detail: 'Time-limited status', tone: 'danger' };
+  if (!summary.rightToWorkExpiryDate) return { label: 'No expiry date', detail: 'Self-declared (unverified)', tone: 'danger' };
   const expiry = expiryIndicator(summary.rightToWorkExpiryDate, now);
-  return expiry.tone === 'neutral' ? { label: 'Valid', detail: `Until ${expiry.label}`, tone: 'success' } : expiry;
+  return expiry.tone === 'neutral'
+    ? { label: 'Declared', detail: `Until ${expiry.label} · Self-declared (unverified)`, tone: 'neutral' }
+    : { ...expiry, detail: `${expiry.detail ?? ''} · Self-declared (unverified)`.replace(/^ · /, '') };
 }
 
 // ─── Documents ───────────────────────────────────────────────────────────────

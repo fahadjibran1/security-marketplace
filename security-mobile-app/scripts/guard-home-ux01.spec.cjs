@@ -1657,8 +1657,8 @@ test('UX-T33-PROFILE-OVERVIEW-HEADER-AVATAR-FACTS-ATTENTION-AND-SEVEN-SECTIONS',
   const cell = (id) => root.findAll((n) => n.props?.testID === id && typeof n.props.accessibilityLabel === 'string')[0];
   const siaCell = cell('guard-profile-sia-status');
   const deploymentCell = cell('guard-profile-deployment-status');
-  assert.deepEqual([...new Set(texts(siaCell))], ['SIA licence', 'Expired 01/01/2020']);
-  assert.equal(siaCell.props.accessibilityLabel, 'SIA expired 01/01/2020');
+  assert.deepEqual([...new Set(texts(siaCell))], ['Declared SIA licence', 'Declared · expired 01/01/2020']);
+  assert.equal(siaCell.props.accessibilityLabel, 'Self-declared SIA (unverified) · expired 01/01/2020');
   assert.deepEqual([...new Set(texts(deploymentCell))], ['Deployment', 'Not eligible'], 'from `assignable` only');
   assert.equal(deploymentCell.props.accessibilityLabel, 'Not eligible for deployment');
   // Needs attention: facts, most serious first, at most three; each one opens its section.
@@ -2036,13 +2036,13 @@ test('UX-T40-PROFILE-2D-SIA-IS-READ-THE-SAME-ON-THE-OVERVIEW-AND-IN-SIA-AND-COMP
   const root = renderer.root;
   await openProfile(root, run, null);
   const headerSia = root.findAll((n) => n.props?.testID === 'guard-profile-sia-status' && typeof n.props.accessibilityLabel === 'string')[0];
-  // UX-02A (D4): "valid to" moves into the caption so the date fits the half-width cell on one line; the sentence read
-  // out is unchanged.
-  assert.deepEqual([...new Set(texts(headerSia))], ['SIA licence valid to', '30/06/2032']);
-  assert.equal(headerSia.props.accessibilityLabel, 'SIA valid to 30/06/2032');
+  // UX-02A (D4): the declared expiry moves into the caption so the date fits the half-width cell on one line; the
+  // sentence read out names the declaration as unverified.
+  assert.deepEqual([...new Set(texts(headerSia))], ['Declared SIA expiry', '30/06/2032']);
+  assert.equal(headerSia.props.accessibilityLabel, 'Self-declared SIA (unverified) · expiry 30/06/2032');
   await openSection(root, run, 'compliance');
   const row = byTestId(root, 'guard-compliance-sia')[0];
-  assert.ok(texts(row).includes('SIA-FICTIONAL') && texts(row).includes('Valid to 30/06/2032'), 'the same number, date and wording');
+  assert.ok(texts(row).includes('SIA-FICTIONAL') && texts(row).includes('Declared · expiry 30/06/2032'), 'the same number, date and wording');
   // Statuses in sentence case: StatusBadge does not capitalise each word here.
   const panel = byTestId(root, 'guard-compliance-summary')[0];
   const badges = panel.findAll((n) => typeof n.props?.label === 'string' && 'casing' in n.props);
@@ -2376,14 +2376,14 @@ test('UX-T47-PROFILE-2E-SIA-AND-COMPANY-STATUS-STAY-CONSISTENT-ACROSS-OVERVIEW-A
   const headerSia = () => root.findAll((n) => n.props?.testID === 'guard-profile-sia-status' && typeof n.props.accessibilityLabel === 'string')[0].props.accessibilityLabel;
   const headerDeployment = () => root.findAll((n) => n.props?.testID === 'guard-profile-deployment-status' && typeof n.props.accessibilityLabel === 'string')[0].props.accessibilityLabel;
   await openProfile(root, run, null);
-  assert.equal(headerSia(), 'SIA valid to 30/06/2032');
+  assert.equal(headerSia(), 'Self-declared SIA (unverified) · expiry 30/06/2032');
   // The backend changes; the compliance section reads it fresh, and Back shows the same reading at once.
   expired = true;
   await openSection(root, run, 'compliance');
-  assert.ok(texts(byTestId(root, 'guard-compliance-sia')[0]).includes('Expired 01/01/2020'), 'the section shows the new status');
+  assert.ok(texts(byTestId(root, 'guard-compliance-sia')[0]).includes('Declared · expired 01/01/2020'), 'the section shows the new status');
   const reads = c.n('getMyGuardComplianceStatus');
   await backToOverview(root, run);
-  assert.equal(headerSia(), 'SIA expired 01/01/2020', 'the overview agrees with the section');
+  assert.equal(headerSia(), 'Self-declared SIA (unverified) · expired 01/01/2020', 'the overview agrees with the section');
   assert.match(headerDeployment(), /Not eligible/, 'deployment comes from the backend assignable flag');
   assert.equal(c.n('getMyGuardComplianceStatus'), reads, 'without another request');
   // Companies: the overview and the section share one list; the section's Refresh always reads (invitations).
@@ -2418,19 +2418,21 @@ test('UX-T50-PKGB-RIGHT-TO-WORK-STATUS-IS-DESCRIBED-NEVER-SHOWN-RAW-AND-MATCHES-
 
   const d = rtw.rightToWorkStatusDescription;
   // R4: a code with no agreed meaning ("Psw") is never shown; it is described by what the backend does with it.
-  assert.deepEqual(d('Psw', '2027-09-30'), { text: 'Status recorded · expiry 30/09/2027', tone: 'neutral' });
-  assert.deepEqual(d('Psw', null), { text: 'Status recorded · expiry date needed', tone: 'warning' });
-  assert.deepEqual(d(' Settled ', null), { text: 'Status recorded · no expiry date needed', tone: 'neutral' });
-  assert.deepEqual(d('EXPIRED', '2027-01-01'), { text: 'Status recorded as not valid', tone: 'danger' });
+  assert.deepEqual(d('Psw', '2027-09-30'), { text: 'Self-declared (unverified) · expiry 30/09/2027', tone: 'neutral' });
+  assert.deepEqual(d('Psw', null), { text: 'Self-declared · expiry date needed', tone: 'warning' });
+  assert.deepEqual(d(' Settled ', null), { text: 'Self-declared (unverified) · no expiry date needed', tone: 'neutral' });
+  assert.deepEqual(d('EXPIRED', '2027-01-01'), { text: 'Self-declared as not valid (unverified)', tone: 'danger' });
   for (const empty of [null, undefined, '', '   ']) assert.deepEqual(d(empty, null), { text: 'Status not added yet', tone: 'warning' });
   for (const value of ['Psw', 'psw', 'Skilled worker', 'british', 'revoked']) {
     assert.ok(!d(value, '2027-09-30').text.toLowerCase().includes(value.toLowerCase()), `the raw status "${value}" is never echoed`);
   }
   // No invented meaning: the backend only asks unrecognised values (including typos) for an expiry date, so the app never
   // calls them time-limited, verified, eligible or valid; a missing expiry is the backend's own blocker ("expiry date").
+  // "unverified" is required here: it marks the declaration, and is not a verification claim.
   for (const value of ['Psw', 'permanant', 'zzz', 'Skilled worker']) {
     for (const date of ['2027-09-30', null]) {
-      assert.doesNotMatch(d(value, date).text, /time-limited|verified|eligible|\bvalid\b|approved/i, `${value} / ${date}: neutral wording only`);
+      assert.doesNotMatch(d(value, date).text, /time-limited|(?<!un)verified|eligible|\bvalid\b|approved/i, `${value} / ${date}: declared wording only`);
+      assert.match(d(value, date).text, /Self-declared/);
     }
   }
   assert.match(backend, /this\.pushExpiryState\('Right-to-work clearance', guard\.rightToWorkExpiryDate \|\| null, state, true\)/, 'unrecognised values do need an expiry date');
@@ -2451,10 +2453,11 @@ test('UX-T51-PKGB-SIA-AND-COMPLIANCE-SHOWS-FIVE-SEPARATE-FACTS-AND-NO-RAW-CODE',
   // One row per fact, in the specified order.
   const order = panel.findAll((n) => n.type === RNW.View && /^guard-compliance-(sia|sia-evidence|rtw|deployment|screening)$/.test(n.props?.testID || '')).map((n) => n.props.testID);
   assert.deepEqual(order, ['guard-compliance-sia', 'guard-compliance-sia-evidence', 'guard-compliance-rtw', 'guard-compliance-deployment', 'guard-compliance-screening']);
-  for (const label of ['SIA licence', 'SIA evidence', 'Right-to-work evidence', 'Deployment', 'Optional S4 screening']) assert.ok(shown.includes(label), label);
-  // R4: no raw code, the neutral description instead.
+  for (const label of ['Declared SIA licence', 'SIA evidence', 'Right-to-work evidence', 'Deployment', 'Optional S4 screening']) assert.ok(shown.includes(label), label);
+  // R4: no raw code, the declared description instead.
   assert.ok(!shown.some((t) => /\bPsw\b/.test(t)), 'the raw code is never shown');
-  assert.ok(shown.includes('Status recorded · expiry 30/09/2027'));
+  assert.ok(shown.includes('Self-declared (unverified) · expiry 30/09/2027'));
+  assert.ok(!shown.some((t) => /Vetted|SIA valid to|Valid to /.test(t)), 'self-declared data is never shown as Vetted or valid');
   // Deployment keeps the backend's own result and every genuine blocking reason; it is not merged with screening.
   assert.ok(shown.includes('Not eligible') && shown.includes('Right-to-work document not verified'), 'the blocker is kept');
   assert.ok(byTestId(panel, 'guard-compliance-blockers')[0], 'blockers listed under Deployment');

@@ -117,7 +117,7 @@ export class AuthService {
         }
 
         const createdUser = await this.usersService.create({
-          email: dto.email,
+          email: dto.email.trim(),
           password: dto.password,
           role: normalizedRole,
           status: userStatus,

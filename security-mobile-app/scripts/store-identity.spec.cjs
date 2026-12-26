@@ -132,8 +132,9 @@ test('STORE-03-NOTHING-DEPENDS-ON-THE-RETIRED-SCHEME', () => {
   const links = loadTs('src/components/account/accountLinks.ts');
   assert.equal(links.parseAccountLink('/reset-password', '?token=x'.padEnd(40, 'x')).kind, 'reset-password');
   assert.equal(links.parseAccountLink('/verify-email', '?token=x'.padEnd(40, 'x')).kind, 'verify-email');
+  assert.equal(links.parseAccountLink('/confirm-email-change', '?token=x'.padEnd(40, 'x')).kind, 'confirm-email-change');
   const vercel = JSON.parse(read('vercel.json'));
-  assert.deepEqual(vercel.rewrites.map((r) => r.source).sort(), ['/join-company', '/reset-password', '/verify-email']);
+  assert.deepEqual(vercel.rewrites.map((r) => r.source).sort(), ['/confirm-email-change', '/join-company', '/reset-password', '/verify-email']);
 });
 
 test('STORE-04-ANDROID-PERMISSIONS-ARE-THE-PILOT-MINIMUM', () => {

@@ -230,7 +230,10 @@ async function main() {
 
     const [{ id: adminId }] = await ds.query(`select id from users where lower(email) = $1 and role = 'admin'`, [PLATFORM_ADMIN_EMAIL]);
     const approve = async (companyId: number) => {
-      const decided = await app.get(CompanyVerificationService).decide({ sub: Number(adminId), role: 'admin' } as any, companyId, 'approved' as any, null);
+      const verification = app.get(CompanyVerificationService);
+      const company = await verification.get(companyId);
+      await verification.saveEvidence({ sub: Number(adminId), role: 'admin' } as any, companyId, verification.completeEvidenceFixture(company.companyNumber));
+      const decided = await verification.decide({ sub: Number(adminId), role: 'admin' } as any, companyId, 'approved' as any, null);
       if (decided.verificationStatus !== 'approved') throw new Error(`company ${companyId} not approved`);
     };
     const registerOwner = async (email: string, key: string, company: typeof COMPANY, fullName: string) => {

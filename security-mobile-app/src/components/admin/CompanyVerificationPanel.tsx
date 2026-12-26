@@ -5,25 +5,43 @@ import { StatusBadge } from '../StatusBadge';
 import { Button } from '../ui/Button';
 import { ConfirmationDialog } from '../ui/ConfirmationDialog';
 import { FilterBar } from '../ui/FilterBar';
-import { FieldTextarea, FormField } from '../ui/FormField';
+import { FieldInput, FieldTextarea, FormField } from '../ui/FormField';
 import {
   ApiError, decideCompanyVerification, formatApiErrorMessage, getCompanyVerificationHistory, listCompanyVerification,
+  saveCompanyVerificationEvidence,
 } from '../../services/api';
 import {
-  VERIFICATION_LIST_FILTERS, VERIFICATION_REASON_MAX, VERIFICATION_STATUS_LABEL, VERIFICATION_STATUS_TONE,
-  countByVerificationStatus, filterVerificationCompanies, verificationActionsFor, verificationConfirmation,
-  verificationDecisionError, verificationHistoryTitle, verificationReasonError,
-  type AdminVerificationCompany, type VerificationAction, type VerificationHistoryEntry, type VerificationListFilter,
+  VERIFICATION_LIST_FILTERS, VERIFICATION_REASON_MAX,
+  countByVerificationStatus, filterVerificationCompanies, mandatoryEvidenceGaps, verificationActionsFor, verificationConfirmation,
+  verificationDecisionError, verificationDisplayLabel, verificationDisplayTone, verificationHistoryTitle, verificationReasonError,
+  type AdminVerificationCompany, type CompanyVerificationRecord, type VerificationAction, type VerificationHistoryEntry, type VerificationListFilter,
 } from '../../navigation/company-verification';
 
 const when = (value?: string | null) => (value ? new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Not recorded');
+const dateOnly = (value?: string | null) => (value ? String(value).slice(0, 10) : '');
 const textOr = (value: unknown, fallback = 'Not provided') => (value === null || value === undefined || String(value).trim() === '' ? fallback : String(value));
 
+const emptyRecord = (company: AdminVerificationCompany): CompanyVerificationRecord => ({
+  companiesHouseStatus: company.verificationRecord?.companiesHouseStatus ?? 'unchecked',
+  companiesHouseNumberChecked: company.verificationRecord?.companiesHouseNumberChecked ?? company.companyNumber ?? '',
+  companiesHouseCheckedAt: dateOnly(company.verificationRecord?.companiesHouseCheckedAt) || '',
+  companiesHouseReference: company.verificationRecord?.companiesHouseReference ?? '',
+  representativeName: company.verificationRecord?.representativeName ?? '',
+  representativeRole: company.verificationRecord?.representativeRole ?? '',
+  representativeVerificationStatus: company.verificationRecord?.representativeVerificationStatus ?? 'unchecked',
+  licences: company.verificationRecord?.licences ?? [],
+  supportingDocumentReferences: company.verificationRecord?.supportingDocumentReferences ?? '',
+  supportingNotes: company.verificationRecord?.supportingNotes ?? '',
+  reviewDueAt: dateOnly(company.verificationRecord?.reviewDueAt) || '',
+  evidenceVerified: company.verificationRecord?.evidenceVerified === true,
+  reviewerDecisionNote: company.verificationRecord?.reviewerDecisionNote ?? '',
+});
+
 /**
- * S4-CV-01 Platform Admin: Company Verification. Lists companies by verification state, shows each company's
- * registration details and verification history (from the audit log), and records Approve / Reject / Suspend /
- * Reinstate decisions through PUT /admin/companies/:id/verification. The backend enforces the transitions, the
- * mandatory reasons and the compare-and-set; this screen only offers what it would accept and confirms each decision.
+ * S4-CV-01 / S4-003 Platform Admin: Company Verification. Lists companies by verification state, shows each company's
+ * registration details, structured evidence checklist, renewal date, supporting references and verification history,
+ * and records Approve / Reject / Suspend / Reinstate decisions through PUT /admin/companies/:id/verification.
+ * Approval is refused unless the mandatory evidence-backed checks are recorded.
  */
 export function CompanyVerificationPanel() {
   const wide = useWindowDimensions().width >= 1100;
@@ -40,7 +58,12 @@ export function CompanyVerificationPanel() {
   const [reasonError, setReasonError] = React.useState<string | null>(null);
   const [confirming, setConfirming] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const [savingEvidence, setSavingEvidence] = React.useState(false);
   const [feedback, setFeedback] = React.useState<{ tone: 'success' | 'error'; message: string } | null>(null);
+  const [draft, setDraft] = React.useState<CompanyVerificationRecord | null>(null);
+  const [licenceKind, setLicenceKind] = React.useState('sia_acs');
+  const [licenceReference, setLicenceReference] = React.useState('');
+  const [licenceExpiry, setLicenceExpiry] = React.useState('');
 
   const load = React.useCallback(async () => {
     setLoading(true); setLoadError(null);
@@ -60,15 +83,23 @@ export function CompanyVerificationPanel() {
   const visible = React.useMemo(() => filterVerificationCompanies(rows, filter, query), [rows, filter, query]);
   const selected = rows.find((row) => row.id === selectedId) ?? null;
   const actions = verificationActionsFor(selected?.verificationStatus);
+  const gaps = selected ? mandatoryEvidenceGaps(selected.verificationRecord ?? draft) : [];
 
   const resetDecision = () => { setPending(null); setReason(''); setReasonError(null); setConfirming(false); };
-  const open = (row: AdminVerificationCompany) => { setSelectedId(row.id); setFeedback(null); resetDecision(); void loadHistory(row.id); };
-  const close = () => { setSelectedId(null); setHistory(null); setFeedback(null); resetDecision(); };
+  const open = (row: AdminVerificationCompany) => {
+    setSelectedId(row.id); setFeedback(null); resetDecision(); setDraft(emptyRecord(row));
+    setLicenceKind('sia_acs'); setLicenceReference(''); setLicenceExpiry('');
+    void loadHistory(row.id);
+  };
+  const close = () => { setSelectedId(null); setHistory(null); setFeedback(null); setDraft(null); resetDecision(); };
 
   const begin = (action: VerificationAction) => {
     setFeedback(null); setReasonError(null); setReason('');
+    if ((action.key === 'approve' || action.key === 'reinstate') && gaps.length) {
+      setFeedback({ tone: 'error', message: `Record the mandatory checks before approving: ${gaps.join(', ')}.` });
+      return;
+    }
     setPending(action);
-    // Approve and Reinstate need no reason: straight to the confirmation.
     if (!action.reasonRequired) setConfirming(true);
   };
   const continueWithReason = () => {
@@ -84,7 +115,8 @@ export function CompanyVerificationPanel() {
     try {
       const updated = await decideCompanyVerification(selected.id, decided.target, decided.reasonRequired ? reason : undefined);
       setRows((current) => current.map((row) => (row.id === updated.id ? { ...row, ...updated } : row)));
-      setFeedback({ tone: 'success', message: `${updated.name} is now ${VERIFICATION_STATUS_LABEL[updated.verificationStatus].toLocaleLowerCase()}. The decision is recorded in the audit history.` });
+      setDraft(emptyRecord(updated));
+      setFeedback({ tone: 'success', message: `${updated.name} is now ${verificationDisplayLabel(updated).toLocaleLowerCase()}. The decision is recorded in the audit history.` });
       resetDecision();
       void loadHistory(updated.id);
     } catch (error) {
@@ -92,20 +124,45 @@ export function CompanyVerificationPanel() {
       const status = error instanceof ApiError ? error.status : undefined;
       setFeedback({ tone: 'error', message: verificationDecisionError(status, body?.code ?? undefined, formatApiErrorMessage(error, 'The decision was not saved. Try again.')) });
       resetDecision();
-      // A conflict means someone else decided first: show the company as it now is.
       if (status === 409) { void load(); void loadHistory(selected.id); }
     } finally { setSaving(false); }
   };
 
+  const saveEvidence = async () => {
+    if (!selected || !draft) return;
+    setSavingEvidence(true); setFeedback(null);
+    try {
+      const licences = [...(draft.licences ?? [])];
+      if (licenceReference.trim()) {
+        licences.push({ kind: licenceKind, reference: licenceReference.trim(), expiresAt: licenceExpiry.trim() || null, notes: null });
+      }
+      const payload: CompanyVerificationRecord = {
+        ...draft,
+        companiesHouseCheckedAt: draft.companiesHouseCheckedAt ? new Date(`${dateOnly(draft.companiesHouseCheckedAt)}T00:00:00.000Z`).toISOString() : null,
+        reviewDueAt: draft.reviewDueAt ? new Date(`${dateOnly(draft.reviewDueAt)}T00:00:00.000Z`).toISOString() : null,
+        licences,
+      };
+      const updated = await saveCompanyVerificationEvidence(selected.id, payload);
+      setRows((current) => current.map((row) => (row.id === updated.id ? { ...row, ...updated } : row)));
+      setDraft(emptyRecord(updated));
+      setLicenceReference(''); setLicenceExpiry('');
+      setFeedback({ tone: 'success', message: 'Verification evidence saved. Approval still needs a separate decision.' });
+      void loadHistory(updated.id);
+    } catch (error) {
+      setFeedback({ tone: 'error', message: formatApiErrorMessage(error, 'The verification evidence was not saved. Try again.') });
+    } finally { setSavingEvidence(false); }
+  };
+
   const confirmation = pending && selected ? verificationConfirmation(pending, selected.name) : null;
+  const patchDraft = (patch: Partial<CompanyVerificationRecord>) => setDraft((current) => (current ? { ...current, ...patch } : current));
 
   const list = (
     <View style={styles.listColumn}>
       <View style={styles.counts}>
         {(['pending_verification', 'approved', 'rejected', 'suspended'] as const).map((status) => (
-          <Pressable key={status} accessibilityRole="button" accessibilityLabel={`${VERIFICATION_STATUS_LABEL[status]}: ${counts[status]} companies`}
+          <Pressable key={status} accessibilityRole="button" accessibilityLabel={`${status}: ${counts[status]} companies`}
             onPress={() => { setFilter(status); close(); }} style={[styles.countCard, filter === status && styles.countCardActive]}>
-            <Text style={styles.countLabel}>{VERIFICATION_STATUS_LABEL[status]}</Text>
+            <Text style={styles.countLabel}>{status === 'pending_verification' ? 'Pending' : status[0].toUpperCase() + status.slice(1)}</Text>
             <Text style={styles.countValue}>{loading && !rows.length ? '—' : counts[status]}</Text>
           </Pressable>
         ))}
@@ -120,7 +177,7 @@ export function CompanyVerificationPanel() {
       {loading && !rows.length ? <Text style={styles.muted}>Loading companies…</Text> : null}
       {!loading && !loadError && !visible.length ? (
         <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>{query ? 'No matching companies' : filter === 'pending_verification' ? 'No companies are waiting for verification' : `No ${filter === 'all' ? '' : VERIFICATION_STATUS_LABEL[filter].toLocaleLowerCase() + ' '}companies`}</Text>
+          <Text style={styles.emptyTitle}>{query ? 'No matching companies' : filter === 'pending_verification' ? 'No companies are waiting for verification' : `No ${filter === 'all' ? '' : filter.replace('_', ' ') + ' '}companies`}</Text>
           <Text style={styles.muted}>{query ? 'Clear or change the search.' : 'Newly registered companies appear under Pending.'}</Text>
         </View>
       ) : null}
@@ -131,22 +188,30 @@ export function CompanyVerificationPanel() {
             <Text style={styles.rowTitle}>{row.name}</Text>
             <Text style={styles.muted}>Company no. {textOr(row.companyNumber)} · {textOr(row.owner?.email, 'No owner email')}</Text>
             <Text style={styles.muted}>{row.verificationStatus === 'pending_verification' ? `Registered ${when(row.registeredAt)}` : `Decided ${when(row.verificationDecidedAt)}`}</Text>
+            {row.legacyEvidenceReviewRequired ? <Text style={styles.legacyFlag}>Legacy approval — evidence review needed</Text> : null}
           </View>
-          <StatusBadge label={VERIFICATION_STATUS_LABEL[row.verificationStatus]} tone={VERIFICATION_STATUS_TONE[row.verificationStatus]} />
+          <StatusBadge label={verificationDisplayLabel(row)} tone={verificationDisplayTone(row)} />
         </Pressable>
       ))}
     </View>
   );
 
-  const detail = selected ? (
+  const detail = selected && draft ? (
     <View style={styles.detail} accessibilityLabel={`${selected.name} verification detail`}>
       <View style={styles.detailHead}>
         <View style={styles.rowCopy}>
           <Text style={styles.detailTitle}>{selected.name}</Text>
           <Text style={styles.muted}>Company #{selected.id}</Text>
         </View>
-        <StatusBadge label={VERIFICATION_STATUS_LABEL[selected.verificationStatus]} tone={VERIFICATION_STATUS_TONE[selected.verificationStatus]} />
+        <StatusBadge label={verificationDisplayLabel(selected)} tone={verificationDisplayTone(selected)} />
       </View>
+
+      {selected.legacyEvidenceReviewRequired ? (
+        <View style={styles.noteBox}>
+          <Text style={styles.fieldLabel}>Legacy approval — evidence review needed</Text>
+          <Text style={styles.fieldValue}>This company kept its existing approval. Record the evidence-backed checks before treating it as verified.</Text>
+        </View>
+      ) : null}
 
       <Text style={styles.sectionLabel}>REGISTRATION DETAILS</Text>
       {([
@@ -169,6 +234,64 @@ export function CompanyVerificationPanel() {
         </View>
       ) : null}
 
+      <Text style={styles.sectionLabel}>VERIFICATION CHECKLIST</Text>
+      <Text style={styles.muted}>Approval requires a Companies House check, an authorised representative check, and your reviewer confirmation. Licences and accreditations are recorded when supplied; they are not S4 approval.</Text>
+      {gaps.length ? <Text style={styles.legacyFlag}>Outstanding: {gaps.join(', ')}</Text> : <Text style={styles.muted}>Mandatory checks are recorded.</Text>}
+
+      <FormField label="Companies House status" helperText="verified, mismatch, unchecked or not_applicable">
+        <FieldInput accessibilityLabel="Companies House status" value={draft.companiesHouseStatus ?? ''} onChangeText={(value: string) => patchDraft({ companiesHouseStatus: value })} />
+      </FormField>
+      <FormField label="Company number checked">
+        <FieldInput accessibilityLabel="Company number checked" value={draft.companiesHouseNumberChecked ?? ''} onChangeText={(value: string) => patchDraft({ companiesHouseNumberChecked: value })} />
+      </FormField>
+      <FormField label="Companies House check date" helperText="YYYY-MM-DD">
+        <FieldInput accessibilityLabel="Companies House check date" value={dateOnly(draft.companiesHouseCheckedAt)} onChangeText={(value: string) => patchDraft({ companiesHouseCheckedAt: value })} />
+      </FormField>
+      <FormField label="Companies House reference">
+        <FieldInput accessibilityLabel="Companies House reference" value={draft.companiesHouseReference ?? ''} onChangeText={(value: string) => patchDraft({ companiesHouseReference: value })} />
+      </FormField>
+      <FormField label="Authorised representative name">
+        <FieldInput accessibilityLabel="Authorised representative name" value={draft.representativeName ?? ''} onChangeText={(value: string) => patchDraft({ representativeName: value })} />
+      </FormField>
+      <FormField label="Authorised representative role">
+        <FieldInput accessibilityLabel="Authorised representative role" value={draft.representativeRole ?? ''} onChangeText={(value: string) => patchDraft({ representativeRole: value })} />
+      </FormField>
+      <FormField label="Representative verification status" helperText="verified, failed or unchecked">
+        <FieldInput accessibilityLabel="Representative verification status" value={draft.representativeVerificationStatus ?? ''} onChangeText={(value: string) => patchDraft({ representativeVerificationStatus: value })} />
+      </FormField>
+      <FormField label="Review due date" helperText="YYYY-MM-DD">
+        <FieldInput accessibilityLabel="Review due date" value={dateOnly(draft.reviewDueAt)} onChangeText={(value: string) => patchDraft({ reviewDueAt: value })} />
+      </FormField>
+      <FormField label="Supporting document references">
+        <FieldTextarea accessibilityLabel="Supporting document references" value={draft.supportingDocumentReferences ?? ''} onChangeText={(value: string) => patchDraft({ supportingDocumentReferences: value })} minLines={2} />
+      </FormField>
+      <FormField label="Supporting notes">
+        <FieldTextarea accessibilityLabel="Supporting notes" value={draft.supportingNotes ?? ''} onChangeText={(value: string) => patchDraft({ supportingNotes: value })} minLines={2} />
+      </FormField>
+      <FormField label="Reviewer decision note">
+        <FieldTextarea accessibilityLabel="Reviewer decision note" value={draft.reviewerDecisionNote ?? ''} onChangeText={(value: string) => patchDraft({ reviewerDecisionNote: value })} minLines={2} />
+      </FormField>
+
+      <Text style={styles.sectionLabel}>LICENCES AND ACCREDITATIONS</Text>
+      {(draft.licences ?? []).length ? (draft.licences ?? []).map((item, index) => (
+        <Text key={`${item.kind}-${item.reference}-${index}`} style={styles.fieldValue}>{item.kind}: {item.reference}{item.expiresAt ? ` · expires ${dateOnly(item.expiresAt)}` : ''}</Text>
+      )) : <Text style={styles.muted}>No licences or accreditations recorded.</Text>}
+      <FormField label="Licence or accreditation kind" helperText="sia_acs, insurance, iso or other">
+        <FieldInput accessibilityLabel="Licence or accreditation kind" value={licenceKind} onChangeText={setLicenceKind} />
+      </FormField>
+      <FormField label="Licence or accreditation reference">
+        <FieldInput accessibilityLabel="Licence or accreditation reference" value={licenceReference} onChangeText={setLicenceReference} />
+      </FormField>
+      <FormField label="Licence expiry" helperText="YYYY-MM-DD">
+        <FieldInput accessibilityLabel="Licence expiry" value={licenceExpiry} onChangeText={setLicenceExpiry} />
+      </FormField>
+
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: draft.evidenceVerified === true }}
+        onPress={() => patchDraft({ evidenceVerified: !draft.evidenceVerified })} style={styles.checkRow}>
+        <Text style={styles.fieldValue}>{draft.evidenceVerified ? '☑' : '☐'} Reviewer confirmation: mandatory checks completed</Text>
+      </Pressable>
+      <Button label={savingEvidence ? 'Saving evidence…' : 'Save verification evidence'} variant="secondary" size="md" onPress={() => void saveEvidence()} disabled={savingEvidence} />
+
       {feedback ? (
         <View accessibilityLiveRegion="polite" style={feedback.tone === 'success' ? styles.successBox : styles.errorBox}>
           <Text style={feedback.tone === 'success' ? styles.successText : styles.errorText}>{feedback.message}</Text>
@@ -185,7 +308,7 @@ export function CompanyVerificationPanel() {
             </View>
           ))}
         </View>
-      ) : <Text style={styles.muted}>No decision is available for this state.</Text>}
+      ) : <Text style={styles.muted}>{selected.verificationStatus === 'rejected' ? 'A rejected company cannot be approved directly. It must correct its details, ask S4 to reconsider, and have its evidence reviewed again.' : 'No decision is available for this state.'}</Text>}
       {selected.verificationStatus === 'rejected' ? <Text style={styles.muted}>A rejected company can correct its details and ask S4 to reconsider; it then returns to Pending.</Text> : null}
 
       {pending?.reasonRequired ? (
@@ -225,7 +348,7 @@ export function CompanyVerificationPanel() {
   return (
     <View style={styles.root}>
       <View style={styles.headerRow}>
-        <Text style={styles.intro}>Approve new companies before they can publish jobs, invite Guards or create shifts. Rejection and suspension reasons are shown to the company. Every decision is recorded in the audit history.</Text>
+        <Text style={styles.intro}>Approve a company only after the evidence checklist is complete. A company is never described as verified without those checks. Legacy approvals stay in place and are flagged for evidence review. Rejection and suspension reasons are shown to the company. Every decision is recorded in the audit history.</Text>
         <Button label={loading ? 'Loading…' : 'Refresh'} variant="secondary" size="sm" onPress={() => { void load(); if (selectedId) void loadHistory(selectedId); }} disabled={loading} />
       </View>
       <View style={[styles.layout, wide && styles.layoutWide]}>
@@ -284,4 +407,6 @@ const styles = StyleSheet.create({
   errorBox: { backgroundColor: colors.dangerSurface, borderColor: colors.dangerBorder, borderWidth: 1, borderRadius: radii.md, padding: spacing.md, gap: spacing.sm },
   errorText: { ...typography.body, color: colors.danger },
   link: { ...typography.label, color: colors.primaryNavy, paddingVertical: spacing.sm },
+  legacyFlag: { ...typography.caption, color: colors.warning, fontWeight: '600' },
+  checkRow: { paddingVertical: spacing.sm },
 });

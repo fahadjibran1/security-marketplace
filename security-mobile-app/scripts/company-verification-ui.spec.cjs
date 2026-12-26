@@ -35,7 +35,7 @@ test('CV-ACTIONS: offered actions are exactly the backend transitions', () => {
   deq(targets('pending_verification'), ['approve>approved', 'reject>rejected']);
   deq(targets('approved'), ['suspend>suspended']);
   deq(targets('suspended'), ['reinstate>approved', 'reject>rejected']);
-  deq(targets('rejected'), ['approve>approved']);
+  deq(targets('rejected'), []);
   deq(targets('unknown'), []);
   deq(targets(undefined), []);
   const backend = read('../security-backend-nest/src/company/company-verification.ts');
@@ -90,6 +90,17 @@ test('CV-LIST: counts, state filters and search over name, number, owner email a
   deq(V.VERIFICATION_LIST_FILTERS.map((f) => f.key), ['pending_verification', 'approved', 'rejected', 'suspended', 'all']);
 });
 
+test('CV-EVIDENCE: approval wording stays Approved, and legacy rows are flagged for evidence review', () => {
+  assert.equal(V.verificationDisplayLabel({ verificationStatus: 'approved', evidenceVerified: true }), 'Approved');
+  assert.equal(V.verificationDisplayLabel({ verificationStatus: 'approved', legacyEvidenceReviewRequired: true }), 'Legacy approval — evidence review needed');
+  assert.equal(V.verificationDisplayTone({ verificationStatus: 'approved', legacyEvidenceReviewRequired: true }), 'warning');
+  assert.deepEqual(V.mandatoryEvidenceGaps(null).includes('reviewer confirmation'), true);
+  assert.equal(V.mandatoryEvidenceGaps({
+    companiesHouseStatus: 'verified', companiesHouseNumberChecked: '123', companiesHouseCheckedAt: '2026-12-01',
+    representativeName: 'Alex', representativeRole: 'Director', representativeVerificationStatus: 'verified', evidenceVerified: true,
+  }).length, 0);
+});
+
 test('CV-HISTORY: history entries read in plain words', () => {
   const e = (fromStatus, toStatus, action = 'company.verification_changed') => ({ id: 1, action, at: '', actor: null, fromStatus, toStatus, note: null });
   assert.equal(V.verificationHistoryTitle(e('pending_verification', 'approved')), 'Approved');
@@ -103,6 +114,7 @@ test('CV-DECISION-ERRORS: conflicts and refusals explain what to do', () => {
   assert.match(V.verificationDecisionError(409, 'COMPANY_VERIFICATION_CHANGED', 'x'), /changed while you were deciding/);
   assert.match(V.verificationDecisionError(409, 'COMPANY_VERIFICATION_TRANSITION_NOT_ALLOWED', 'x'), /not available/);
   assert.match(V.verificationDecisionError(400, 'COMPANY_VERIFICATION_REASON_REQUIRED', 'x'), /reason is required/);
+  assert.match(V.verificationDecisionError(400, 'COMPANY_VERIFICATION_EVIDENCE_REQUIRED', 'x'), /Companies House check/);
   assert.match(V.verificationDecisionError(403, undefined, 'x'), /Platform Admin/);
   assert.equal(V.verificationDecisionError(500, undefined, 'fallback'), 'fallback');
 });
@@ -137,6 +149,10 @@ test('CV-SCREENS: admin page and company banner use the shared design system and
   assert.match(panel, /verificationReasonError\(pending, reason\)/, 'reason validated before the confirmation');
   assert.match(panel, /decideCompanyVerification\(selected\.id, decided\.target/);
   assert.match(panel, /getCompanyVerificationHistory/);
+  assert.match(panel, /saveCompanyVerificationEvidence/);
+  assert.match(panel, /Legacy approval — evidence review needed/);
+  assert.match(panel, /VERIFICATION CHECKLIST/);
+  assert.doesNotMatch(panel, /['"]Verified['"]/, 'the panel never labels a company Verified');
   assert.match(panel, /<FilterBar/);
   assert.doesNotMatch(panel, /beforeData|afterData|passwordHash|accessToken/, 'only the verification fields of the audit log');
   assert.doesNotMatch(panel, /#[0-9a-fA-F]{6}/, 'colours come from theme tokens');

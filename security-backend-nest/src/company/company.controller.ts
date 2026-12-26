@@ -61,6 +61,6 @@ export class CompanyController {
     const { company } = await this.membershipService.resolveCompanyContext(
       user.sub, user.role, CompanyPermission.COMPANY_MANAGE,
     );
-    return this.companyService.updateById(company.id, dto);
+    return this.companyService.updateById(company.id, dto, user.sub);
   }
 }

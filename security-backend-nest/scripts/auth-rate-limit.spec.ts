@@ -48,6 +48,7 @@ import { AuthController } from '../src/auth/auth.controller';
 import { AuthService } from '../src/auth/auth.service';
 import { AccountRecoveryController } from '../src/auth/account-recovery.controller';
 import { AccountRecoveryService } from '../src/auth/account-recovery.service';
+import { GuardEmailCorrectionService } from '../src/auth/guard-email-correction.service';
 import { AUTH_THROTTLERS, AuthThrottlerGuard, LOGIN_REQUESTS_PER_MINUTE } from '../src/auth/auth-throttler.guard';
 import { LOGIN_LIMITED_MESSAGE, LOGIN_LIMITS, LoginAttemptLimiter } from '../src/auth/login-attempt-limiter';
 import { resolveClientIp } from '../src/common/http/client-ip';
@@ -94,6 +95,7 @@ async function main() {
     providers: [
       { provide: AuthService, useValue: authService },
       { provide: AccountRecoveryService, useValue: recoveryService },
+      { provide: GuardEmailCorrectionService, useValue: { confirm: async () => ({ emailChanged: true }) } },
       AuthThrottlerGuard,
       LoginAttemptLimiter,
     ],

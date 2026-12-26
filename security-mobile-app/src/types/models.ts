@@ -99,7 +99,11 @@ export interface GuardProfile {
   availability?: string;
   approvalStatus?: string;
   isApproved?: boolean;
-  user?: AuthUser;
+  isEmailVerified?: boolean;
+  createdAt?: string;
+  hasSia?: boolean;
+  profileComplete?: boolean;
+  user?: AuthUser & { isEmailVerified?: boolean; createdAt?: string; status?: string };
 }
 
 export interface GuardPersonnelIdentity {

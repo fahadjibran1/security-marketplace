@@ -68,7 +68,7 @@ export function GuardCompliancePanel({ onManageCompliance, onSummary, screeningS
       {error ? <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.error}>{error}</Text></View> : null}
 
       <View style={styles.rows}>
-        <Summary first label="SIA licence" value={sia.number || 'Not added'} detail={sia.number ? sia.detail : undefined} detailTone={sia.tone} plain={Boolean(sia.number)} testID="guard-compliance-sia" stacked={stacked} />
+        <Summary first label="Declared SIA licence" value={sia.number || 'Not added'} detail={sia.number ? sia.detail : undefined} detailTone={sia.tone} plain={Boolean(sia.number)} testID="guard-compliance-sia" stacked={stacked} />
         <Summary label="SIA evidence" value={documentState('sia_licence')} stacked={stacked} testID="guard-compliance-sia-evidence" />
         <Summary label="Right-to-work evidence" value={documentState('right_to_work')} detail={rightToWork.text} detailTone={rightToWork.tone} stacked={stacked} testID="guard-compliance-rtw" />
         <Summary label="Deployment" value={deployment} detail={<><Text>{COMPLIANCE_COPY.checksLabel}</Text><Text>{": "}</Text><Text>{complianceChecks}</Text></>} stacked={stacked} testID="guard-compliance-deployment">
@@ -91,6 +91,8 @@ export function GuardCompliancePanel({ onManageCompliance, onSummary, screeningS
       {/* The one note (the banner's explanation and the evidence note), each sentence its own text run. */}
       <ProfileNote>
         <Text>{COMPLIANCE_COPY.deploymentNote}</Text>
+        <Text>{' '}</Text>
+        <Text>{COMPLIANCE_COPY.declaredNote}</Text>
         <Text>{' '}</Text>
         <Text>Providing evidence does not verify it. Verification is completed only by an authorised reviewer.</Text>
       </ProfileNote>

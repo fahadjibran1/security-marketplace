@@ -35,7 +35,7 @@ export default function App() {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [booting, setBooting] = useState(true);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
-  // An emailed link (/reset-password, /verify-email, /join-company) opened on the S4 web app. Read once at start-up,
+  // An emailed link (/reset-password, /verify-email, /confirm-email-change, /join-company) opened on the S4 web app. Read once at start-up,
   // with the token stripped from the address bar in the same step.
   const [accountLink, setAccountLink] = useState<AccountLink | null>(() =>
     IS_WEB && typeof window !== 'undefined' ? takeAccountLink(window.location, window.history) : null,

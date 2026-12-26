@@ -136,8 +136,8 @@ export interface ProfileOverview {
     phone: string | null;
     /**
      * label: the full sentence (read out). detail: the shorter value the SIA & compliance section shows. caption and
-     * value: what the overview cell shows (UX-02A): the date sits on its own line under "SIA licence valid to", so the
-     * cell no longer wraps "Valid to dd/mm/yyyy" onto two lines on a standard phone.
+     * value: what the overview cell shows (UX-02A): the date sits on its own line under "Declared SIA expiry", so the
+     * cell no longer wraps the declared expiry onto two lines on a standard phone.
      */
     sia: { label: string; detail: string; caption: string; value: string; tone: Tone };
     /** label: the full sentence (read out); short: the value shown under the cell's 'Deployment' caption. */
@@ -191,9 +191,9 @@ export interface SiaLicenceSources {
 export interface SiaLicenceStatus {
   number: string | null;
   expiry: string | null;
-  /** With the "SIA" prefix, for the overview: "SIA valid to 30/06/2028". */
+  /** Full sentence for the overview, always marked as a declaration: "Self-declared SIA (unverified) · expiry 30/06/2028". */
   label: string;
-  /** Without it, under the licence number: "Valid to 30/06/2028". */
+  /** Under the licence number: "Declared · expiry 30/06/2028". */
   detail: string;
   tone: Tone;
   days: number | null;
@@ -202,7 +202,10 @@ export interface SiaLicenceStatus {
 /**
  * Phase 2D — the ONE reading of the SIA licence, shared by the Profile overview and the SIA & compliance section so
  * they can never disagree. The number comes from the Guard's record (then the compliance status); the expiry from the
- * compliance status (then the Guard's record), because that is the date the deployment check itself uses.
+ * compliance status (then the Guard's record), because that is the date the Guard's own file uses.
+ *
+ * These values are the Guard's self-declared SIA details. They are never worded as verified, valid, or Vetted:
+ * verification is an S4 screening register check or a company check, shown separately.
  */
 export function siaLicenceStatus(sources: SiaLicenceSources, today: string): SiaLicenceStatus {
   const number = sources.guard?.siaLicenseNumber || sources.guard?.siaLicenceNumber || sources.compliance?.siaLicenceNumber || null;
@@ -210,11 +213,11 @@ export function siaLicenceStatus(sources: SiaLicenceSources, today: string): Sia
   const base = { number, expiry };
   if (!number) return { ...base, label: 'SIA licence not added', detail: 'Not added', tone: 'warning', days: null };
   const days = daysUntil(today, expiry);
-  if (days === null) return { ...base, label: 'SIA licence added', detail: 'Expiry date not recorded', tone: 'neutral', days: null };
+  if (days === null) return { ...base, label: 'Declared SIA licence added (unverified)', detail: 'Declared · expiry date not recorded', tone: 'neutral', days: null };
   const date = ukDate(String(expiry));
-  if (days < 0) return { ...base, label: `SIA expired ${date}`, detail: `Expired ${date}`, tone: 'danger', days };
-  if (days <= SIA_EXPIRY_WARNING_DAYS) return { ...base, label: `SIA expires ${date}`, detail: `Expires ${date}`, tone: 'warning', days };
-  return { ...base, label: `SIA valid to ${date}`, detail: `Valid to ${date}`, tone: 'success', days };
+  if (days < 0) return { ...base, label: `Self-declared SIA (unverified) · expired ${date}`, detail: `Declared · expired ${date}`, tone: 'danger', days };
+  if (days <= SIA_EXPIRY_WARNING_DAYS) return { ...base, label: `Self-declared SIA (unverified) · expires ${date}`, detail: `Declared · expires ${date}`, tone: 'warning', days };
+  return { ...base, label: `Self-declared SIA (unverified) · expiry ${date}`, detail: `Declared · expiry ${date}`, tone: 'neutral', days };
 }
 
 function siaStatus(input: ProfileOverviewInput): { label: string; detail: string; caption: string; value: string; tone: Tone; days: number | null } {
@@ -227,17 +230,16 @@ function siaStatus(input: ProfileOverviewInput): { label: string; detail: string
 }
 
 /**
- * UX-02A (decision D4) — the overview cell's caption and value. A valid licence puts "valid to" in the caption and the
- * date alone in the value ("SIA licence valid to" / "30/06/2028"), because "Valid to 30/06/2028" wrapped onto two lines
- * in a half-width cell on a standard phone. Every other state (expired, expiring, not added, no expiry) keeps the plain
- * caption and the section's own words, so a problem still leads with what is wrong. The tone and the full sentence a
- * screen reader hears are unchanged.
+ * UX-02A (decision D4) — the overview cell's caption and value. An in-date declared licence puts the expiry in the
+ * caption and the date alone in the value ("Declared SIA expiry" / "30/06/2028"), because the longer declared phrase
+ * wrapped onto two lines in a half-width cell on a standard phone. Every other state (expired, expiring, not added,
+ * no expiry) keeps the declared caption and the section's own words, so a problem still leads with what is wrong.
  */
 function siaCell(status: SiaLicenceStatus): { caption: string; value: string } {
   if (status.number && status.expiry && status.days !== null && status.days > SIA_EXPIRY_WARNING_DAYS) {
-    return { caption: 'SIA licence valid to', value: ukDate(String(status.expiry)) };
+    return { caption: 'Declared SIA expiry', value: ukDate(String(status.expiry)) };
   }
-  return { caption: 'SIA licence', value: status.detail };
+  return { caption: 'Declared SIA licence', value: status.detail };
 }
 
 /**

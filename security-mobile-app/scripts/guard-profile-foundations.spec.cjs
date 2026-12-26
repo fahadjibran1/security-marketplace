@@ -129,7 +129,11 @@ test('SCREENING-04 the Compliance panel keeps the real backend deployment status
   // The display mapping only renames the screening-like words; every other label passes through.
   assert.equal(copy.complianceChecksDisplayLabel('Vetted'), 'Complete');
   assert.equal(copy.complianceChecksDisplayLabel('Vetted — expires soon'), 'Expiring soon');
+  assert.equal(copy.complianceChecksDisplayLabel('Complete'), 'Complete');
+  assert.equal(copy.complianceChecksDisplayLabel('Expiring soon'), 'Expiring soon');
   for (const same of ['Not started', 'Expired', 'Ready for review', 'Requires attention', 'In progress']) assert.equal(copy.complianceChecksDisplayLabel(same), same);
+  assert.equal(lifecycle.getGuardVettingLabel({ complianceStatus: 'valid', documents: [], blockingReasons: [] }), 'Complete');
+  assert.doesNotMatch(lifecycle.getGuardVettingLabel({ complianceStatus: 'valid', documents: [], blockingReasons: [], siaExpiryDate: '2035-01-01', rightToWorkStatus: 'permanent' }), /Vetted/i);
   // StatusBadge tone stays meaningful: expiring is a warning, never success green.
   // StatusBadge.tsx imports react-native, so only its pure tone function is executed here.
   const badge = read('src/components/StatusBadge.tsx').replace(/\r\n/g, '\n');
@@ -521,17 +525,17 @@ test('OVERVIEW-02 header: name, initials, SIA status by date, deployment from `a
   let o = overview.buildProfileOverview(baseInput());
   assert.deepEqual([o.header.name, o.header.initials, o.header.phone], ['Dana Q Guard', 'DG', '07000 000001']);
   // Phase 2D: each fact also has the short value its header cell shows (detail / short) under a fixed caption.
-  // UX-02A (D4): a valid licence's cell puts "valid to" in the caption so the value is the date alone; other states keep
-  // the plain caption and the section's own words.
-  assert.deepEqual(o.header.sia, { label: 'SIA valid to 30/06/2032', detail: 'Valid to 30/06/2032', caption: 'SIA licence valid to', value: '30/06/2032', tone: 'success' });
+  // UX-02A (D4): an in-date declared licence puts the expiry in the caption so the value is the date alone; other states
+  // keep the declared caption and the section's own words. The wording never claims the licence is verified or valid.
+  assert.deepEqual(o.header.sia, { label: 'Self-declared SIA (unverified) · expiry 30/06/2032', detail: 'Declared · expiry 30/06/2032', caption: 'Declared SIA expiry', value: '30/06/2032', tone: 'neutral' });
   assert.deepEqual(o.header.deployment, { label: 'Eligible for deployment', short: 'Eligible', tone: 'success' });
   o = overview.buildProfileOverview(baseInput({ compliance: ready({ assignable: false, blockingReasons: ['a', 'b'], siaExpiryDate: '2031-03-20' }) }));
-  assert.deepEqual(o.header.sia, { label: 'SIA expires 20/03/2031', detail: 'Expires 20/03/2031', caption: 'SIA licence', value: 'Expires 20/03/2031', tone: 'warning' });
+  assert.deepEqual(o.header.sia, { label: 'Self-declared SIA (unverified) · expires 20/03/2031', detail: 'Declared · expires 20/03/2031', caption: 'Declared SIA licence', value: 'Declared · expires 20/03/2031', tone: 'warning' });
   // UX-02A: the SIA & compliance row says what the section adds (the header already shows SIA and deployment).
   assert.deepEqual([o.sections.find((s) => s.key === 'compliance').summary, o.sections.find((s) => s.key === 'compliance').tone], ['2 compliance items to review', 'warning']);
   assert.deepEqual(o.header.deployment, { label: 'Not eligible for deployment', short: 'Not eligible', tone: 'warning' });
   o = overview.buildProfileOverview(baseInput({ compliance: ready({ assignable: true, blockingReasons: [], siaExpiryDate: '2031-02-28' }) }));
-  assert.deepEqual(o.header.sia, { label: 'SIA expired 28/02/2031', detail: 'Expired 28/02/2031', caption: 'SIA licence', value: 'Expired 28/02/2031', tone: 'danger' });
+  assert.deepEqual(o.header.sia, { label: 'Self-declared SIA (unverified) · expired 28/02/2031', detail: 'Declared · expired 28/02/2031', caption: 'Declared SIA licence', value: 'Declared · expired 28/02/2031', tone: 'danger' });
   assert.deepEqual([o.sections.find((s) => s.key === 'compliance').summary, o.sections.find((s) => s.key === 'compliance').tone], ['No compliance blockers', 'danger'], 'the expired licence keeps the row red');
   o = overview.buildProfileOverview(baseInput({ compliance: ready({ assignable: false, blockingReasons: ['a'] }) }));
   assert.equal(o.sections.find((s) => s.key === 'compliance').summary, '1 compliance item to review');
@@ -815,13 +819,13 @@ test('SIA-01 one reading of the SIA licence for the overview and the SIA & compl
   const today = '2026-11-16';
   // Number from the Guard's record first, then the compliance status; expiry from the compliance status first.
   let s = overview.siaLicenceStatus({ guard: { siaLicenseNumber: 'G-1', siaExpiryDate: '2030-01-01' }, compliance: { siaLicenceNumber: 'C-1', siaExpiryDate: '2028-06-30' } }, today);
-  assert.deepEqual([s.number, s.expiry, s.label, s.detail, s.tone], ['G-1', '2028-06-30', 'SIA valid to 30/06/2028', 'Valid to 30/06/2028', 'success']);
+  assert.deepEqual([s.number, s.expiry, s.label, s.detail, s.tone], ['G-1', '2028-06-30', 'Self-declared SIA (unverified) · expiry 30/06/2028', 'Declared · expiry 30/06/2028', 'neutral']);
   s = overview.siaLicenceStatus({ guard: { siaLicenceNumber: null, siaExpiryDate: '2026-12-01' }, compliance: { siaLicenceNumber: 'C-1' } }, today);
-  assert.deepEqual([s.number, s.label, s.detail, s.tone], ['C-1', 'SIA expires 01/12/2026', 'Expires 01/12/2026', 'warning']);
+  assert.deepEqual([s.number, s.label, s.detail, s.tone], ['C-1', 'Self-declared SIA (unverified) · expires 01/12/2026', 'Declared · expires 01/12/2026', 'warning']);
   s = overview.siaLicenceStatus({ guard: { siaLicenseNumber: 'G-1' }, compliance: { siaExpiryDate: '2026-11-15' } }, today);
-  assert.deepEqual([s.label, s.detail, s.tone], ['SIA expired 15/11/2026', 'Expired 15/11/2026', 'danger']);
+  assert.deepEqual([s.label, s.detail, s.tone], ['Self-declared SIA (unverified) · expired 15/11/2026', 'Declared · expired 15/11/2026', 'danger']);
   s = overview.siaLicenceStatus({ guard: { siaLicenseNumber: 'G-1' }, compliance: null }, today);
-  assert.deepEqual([s.label, s.detail, s.tone], ['SIA licence added', 'Expiry date not recorded', 'neutral']);
+  assert.deepEqual([s.label, s.detail, s.tone], ['Declared SIA licence added (unverified)', 'Declared · expiry date not recorded', 'neutral']);
   s = overview.siaLicenceStatus({ guard: null, compliance: null }, today);
   assert.deepEqual([s.number, s.label, s.detail, s.tone], [null, 'SIA licence not added', 'Not added', 'warning']);
   // The overview header IS this reading (label and detail), so the two screens cannot disagree.
@@ -833,7 +837,9 @@ test('SIA-01 one reading of the SIA licence for the overview and the SIA & compl
   // And the Compliance panel reads the same helper with the same two records, not its own date formatting.
   const panel = stripComments(read(COMPLIANCE_PANEL));
   assert.match(panel, /const sia = siaLicenceStatus\(\{ guard, compliance: summary \}, localToday\(\)\);/);
-  assert.match(panel, /<Summary first label="SIA licence" value=\{sia\.number \|\| 'Not added'\} detail=\{sia\.number \? sia\.detail : undefined\}/);
+  assert.match(panel, /<Summary first label="Declared SIA licence" value=\{sia\.number \|\| 'Not added'\} detail=\{sia\.number \? sia\.detail : undefined\}/);
+  assert.match(panel, /COMPLIANCE_COPY\.declaredNote/);
+  assert.doesNotMatch(read('src/components/guard/profile/profileOverview.ts'), /SIA valid to|Valid to \$\{/);
   assert.doesNotMatch(panel, /toLocaleDateString|function formatDate/, 'no second date format');
 });
 

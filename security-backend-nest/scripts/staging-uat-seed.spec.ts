@@ -103,8 +103,8 @@ test('SEED-04-DATABASE-GUARDS-ARE-PRESENT', () => {
   assert.match(source, /target host equals the production database host/);
   assert.match(source, /Supabase \/ pooler host/);
   assert.match(source, /seed only a fresh database/);
-  assert.match(source, /const EXPECTED_MIGRATIONS = 78;/);
-  assert.match(source, /const LAST_MIGRATION = 'AddDemonstrationDesignation1720900000025';/);
+  assert.match(source, /const EXPECTED_MIGRATIONS = 80;/);
+  assert.match(source, /const LAST_MIGRATION = 'AddCompanyVerificationRecords1720900000030';/);
   assert.match(source, /S4_STAGING_SEED_CONFIRM !== CONFIRM/);
   assert.match(source, /DATABASE_SYNCHRONIZE: 'false'/, 'the in-process app never alters the schema');
   assert.match(source, /DATABASE_POOLER_URL: ''/, 'no pooler URL can be picked up');
@@ -241,15 +241,15 @@ test('SEED-11-RECOVERY-USES-THE-PRODUCT-RESET-FLOW-FOR-THE-FICTIONAL-ACCOUNTS-ON
 });
 
 test('SEED-12-THE-LEDGER-IS-THIS-CODE-S-OWN-HEAD-AND-NO-IN-PROCESS-TIMER-RUNS', () => {
-  // The constants are exactly this repository's migration head (Migration 78 today) …
-  assert.deepEqual(repositoryMigrationHead(), { count: 78, last: 'AddDemonstrationDesignation1720900000025' });
+  // The constants are exactly this repository's migration head (Migration 80 today) …
+  assert.deepEqual(repositoryMigrationHead(), { count: 80, last: 'AddCompanyVerificationRecords1720900000030' });
   // … and a migration added later moves the head, so the seeder would refuse until it is updated with it.
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 's4-seed-head-'));
   try {
     const real = path.join(__dirname, '..', 'src', 'database', 'migrations');
     for (const f of fs.readdirSync(real)) fs.copyFileSync(path.join(real, f), path.join(tmp, f));
     fs.writeFileSync(path.join(tmp, '1720900000999-SomethingLater.ts'), 'export class SomethingLater1720900000999 {}\n');
-    assert.deepEqual(repositoryMigrationHead(tmp), { count: 79, last: 'SomethingLater1720900000999' });
+    assert.deepEqual(repositoryMigrationHead(tmp), { count: 81, last: 'SomethingLater1720900000999' });
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -364,7 +364,8 @@ test('SEED-15-THE-SYNTHETIC-COMPANIES-ARE-APPROVED-BEFORE-ANY-OPERATIONAL-SETUP'
   const code = source.replace(/\r\n/g, '\n');
   // The decision goes through the product's own audited service, as the CLI-created platform administrator.
   const helper = code.slice(code.indexOf('async function approveSyntheticCompany'), code.indexOf('async function approveSyntheticCompany') + 600);
-  assert.match(helper, /app\.get\(CompanyVerificationService\)\.decide\(\{ sub: adminId, role: 'admin' \}/);
+  assert.match(helper, /verification\.saveEvidence\(/);
+  assert.match(helper, /verification\.decide\(\{ sub: adminId, role: 'admin' \}/);
   assert.doesNotMatch(code, /UPDATE\s+"?companies"?\s+SET\s+"?verificationStatus/i, 'never a direct database approval');
   assert.match(code, /role = 'admin'/);
   assert.match(code, /UAT_PLATFORM_ADMIN_EMAIL\]\)/, 'only the approved platform administrator decides');

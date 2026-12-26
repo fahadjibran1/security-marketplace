@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { EntityManager, Repository } from 'typeorm';
+import { canonicalEmail, trimEmail } from '../auth/email-normalize';
 import { CreateUserDto } from './dto/create-user.dto';
 import { User, UserStatus } from './entities/user.entity';
 
@@ -11,14 +12,15 @@ export class UserService {
 
   async create(dto: CreateUserDto, manager?: EntityManager): Promise<User> {
     const repo = manager?.getRepository(User) ?? this.usersRepo;
-    const existing = await repo.findOne({ where: { email: dto.email } });
+    const email = canonicalEmail(dto.email);
+    const existing = await this.findByEmailInsensitive(email, repo);
     if (existing) {
       throw new ConflictException('Email already exists');
     }
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const user = repo.create({
-      email: dto.email,
+      email,
       passwordHash,
       role: dto.role,
       status: dto.status ?? UserStatus.PENDING,
@@ -27,10 +29,38 @@ export class UserService {
   }
 
   async findByEmail(email: string): Promise<User | null> {
+    const found = await this.findAccountByEmail(email);
+    if (!found) return null;
     return this.usersRepo
       .createQueryBuilder('user')
       .addSelect('user.passwordHash')
-      .where('user.email = :email', { email })
+      .where('user.id = :id', { id: found.id })
+      .getOne();
+  }
+
+  /**
+   * Exact trimmed match first, then a unique case-insensitive match so mixed-case rows already in the
+   * database still sign in, without treating two different mixed-case rows as the same account.
+   */
+  async findAccountByEmail(email: string, repo: Repository<User> = this.usersRepo): Promise<User | null> {
+    const trimmed = trimEmail(email);
+    if (!trimmed) return null;
+    const exact = await repo.findOne({ where: { email: trimmed } });
+    if (exact) return exact;
+    const folded = await repo
+      .createQueryBuilder('user')
+      .where('LOWER(user.email) = LOWER(:email)', { email: trimmed })
+      .limit(2)
+      .getMany();
+    return folded.length === 1 ? folded[0] : null;
+  }
+
+  async findByEmailInsensitive(email: string, repo: Repository<User> = this.usersRepo): Promise<User | null> {
+    const trimmed = trimEmail(email);
+    if (!trimmed) return null;
+    return repo
+      .createQueryBuilder('user')
+      .where('LOWER(user.email) = LOWER(:email)', { email: trimmed })
       .getOne();
   }
 
@@ -52,17 +82,9 @@ export class UserService {
    * never returned — their address has already been replaced, but this makes it explicit.
    */
   async findForRecovery(email: string): Promise<User | null> {
-    const trimmed = email.trim();
-    if (!trimmed) return null;
-    const exact = await this.usersRepo.findOne({ where: { email: trimmed } });
-    if (exact) return exact.deletionCompletedAt ? null : exact;
-    const folded = await this.usersRepo
-      .createQueryBuilder('user')
-      .where('LOWER(user.email) = LOWER(:email)', { email: trimmed })
-      .andWhere('user.deletionCompletedAt IS NULL')
-      .limit(2)
-      .getMany();
-    return folded.length === 1 ? folded[0] : null;
+    const found = await this.findAccountByEmail(email);
+    if (!found || found.deletionCompletedAt) return null;
+    return found;
   }
 
   async updateStatus(id: number, status: UserStatus): Promise<void> {

@@ -13,6 +13,8 @@ import { CompanyPermission } from '../company-membership/company-membership-type
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { User } from '../user/entities/user.entity';
 import { CompanyGuardAccess } from './dto/guard-profile-response.mappers';
+import { AdminGuardListFilter } from './dto/admin-guard-list-query.dto';
+import { matchesAdminGuardListFilter } from './admin-guard-list';
 
 @Injectable()
 export class GuardProfileService {
@@ -48,6 +50,11 @@ export class GuardProfileService {
 
   findAll(): Promise<GuardProfile[]> {
     return this.guardRepo.find();
+  }
+
+  async findAllForAdmin(filter?: AdminGuardListFilter): Promise<GuardProfile[]> {
+    const guards = await this.findAll();
+    return guards.filter((guard) => matchesAdminGuardListFilter(guard, filter));
   }
 
   /**

@@ -11,7 +11,7 @@ export function RequirementText({ text, testID }: { text: string; testID?: strin
   return <Text style={styles.requirement} testID={testID}>{text}</Text>;
 }
 
-/** A status fact (SIA validity, deployment). Coloured only when it is good news or a real problem. */
+/** A status fact (declared SIA expiry, deployment). Coloured only when it is good news or a real problem. */
 export function StatusPill({ label, tone, testID }: { label: string; tone: Tone; testID?: string }) {
   const c = PROFILE_TONE_COLORS[tone];
   return (

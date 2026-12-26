@@ -98,6 +98,37 @@ export function staffInvitationEmail(
   };
 }
 
+export function emailChangeEmail(to: string, webAppUrl: string, token: string): TransactionalEmail {
+  const url = `${webAppUrl}/confirm-email-change?token=${encodeURIComponent(token)}`;
+  const footer = 'If you did not ask S4 to change the email address on a Guard account, you can ignore this email. The account email will not change.';
+  return {
+    kind: 'email_change',
+    to,
+    subject: 'Confirm the new email address for your S4 account',
+    text: [
+      'Confirm the new email address for your S4 account',
+      '',
+      'S4 support started a correction of the email address on a Guard account, and this address was given as the replacement.',
+      'Open this link to confirm you control this mailbox. It works once and expires in 24 hours:',
+      url,
+      '',
+      'The account email does not change until this link is used. After it is used you will sign in with this address.',
+      '',
+      footer,
+    ].join('\n'),
+    html: layout(
+      'Confirm the new email address',
+      [
+        'S4 support started a correction of the email address on a Guard account, and this address was given as the replacement.',
+        'Confirm you control this mailbox using the button below. The link works once and expires in 24 hours.',
+        'The account email does not change until this link is used. After it is used you will sign in with this address.',
+      ],
+      { label: 'Confirm email address', url },
+      footer,
+    ),
+  };
+}
+
 export function emailVerificationEmail(to: string, webAppUrl: string, token: string): TransactionalEmail {
   const url = `${webAppUrl}/verify-email?token=${encodeURIComponent(token)}`;
   const footer = 'If you did not create an S4 account, you can ignore this email.';

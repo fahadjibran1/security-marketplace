@@ -13,6 +13,7 @@ const TOKEN_BYTES = 32;
 
 export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 export const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+export const EMAIL_CHANGE_TTL_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Per-account issuing limits, on top of the per-IP request throttle. Without them one person could fill
@@ -66,6 +67,7 @@ export class UserVerificationTokenService {
     purpose: VerificationTokenPurpose,
     ttlMs: number,
     manager?: EntityManager,
+    extras: { targetEmail?: string | null } = {},
   ): Promise<{ token: string; expiresAt: Date; id: number }> {
     this.assertPurpose(purpose);
     const repo = this.repo(manager);
@@ -74,7 +76,13 @@ export class UserVerificationTokenService {
     const token = randomBytes(TOKEN_BYTES).toString('base64url');
     const expiresAt = new Date(Date.now() + ttlMs);
     const saved = await repo.save(
-      repo.create({ userId, purpose, tokenHash: hashVerificationToken(token), expiresAt }),
+      repo.create({
+        userId,
+        purpose,
+        tokenHash: hashVerificationToken(token),
+        expiresAt,
+        targetEmail: extras.targetEmail ?? null,
+      }),
     );
     return { token, expiresAt, id: saved.id };
   }

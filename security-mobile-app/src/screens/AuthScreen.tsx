@@ -3,6 +3,7 @@ import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import { ApiError, clientLogin, formatApiErrorMessage, isEmailVerificationRequired, isRegistrationPending, login, register, requestPasswordReset, resendVerificationEmail, verifyAdminMfa, type LoginSecondStep } from '../services/api';
 import { AuthSession, AppRole } from '../types/models';
 import { adminMfaErrorMessage, isAdminMfaChallenge, isAdminMfaEnrollmentRequired, normaliseTotpCode, totpCodeError } from '../navigation/admin-mfa';
+import { registrationConfirmEmailError } from '../navigation/guard-email-correction';
 import { AdminMfaEnrolment } from '../components/admin/AdminMfaEnrolment';
 import { brand, colors, control, radii, spacing, typography } from '../theme';
 import { S4LegalLinks } from '../components/account/S4LegalLinks';
@@ -55,6 +56,7 @@ export function AuthScreen({ onLoggedIn, noticeMessage, onDismissNotice }: AuthS
   const [role, setRole] = useState<RegistrationRole>('guard');
   const [loginRole, setLoginRole] = useState<LoginRole>('guard');
   const [email, setEmail] = useState('');
+  const [confirmEmail, setConfirmEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [siaLicenseNumber, setSiaLicenseNumber] = useState('');
@@ -131,10 +133,14 @@ export function AuthScreen({ onLoggedIn, noticeMessage, onDismissNotice }: AuthS
         setInfoMessage(result.message);
         return;
       }
+      if (mode === 'register') {
+        const confirmProblem = registrationConfirmEmailError(email, confirmEmail);
+        if (confirmProblem) { setErrorMessage(confirmProblem); return; }
+      }
       const session = mode === 'login'
         ? loginRole === 'client' ? await clientLogin(email, password) : await login(email, password)
         : await register({
-            email,
+            email: email.trim(),
             password,
             role: role === 'company' ? ('company_admin' as AppRole) : 'guard',
             fullName: role === 'guard' ? fullName : undefined,
@@ -263,6 +269,7 @@ export function AuthScreen({ onLoggedIn, noticeMessage, onDismissNotice }: AuthS
 
             <View style={styles.fields}>
               <LabeledInput label="Email address" autoCapitalize="none" keyboardType="email-address" editable={!submitting} value={email} onChangeText={setEmail} placeholder="you@example.com" onInputFocus={!isDesktopWeb ? bumpScrollForKeyboard : undefined} />
+              {mode === 'register' ? <LabeledInput label="Confirm email" autoCapitalize="none" keyboardType="email-address" editable={!submitting} value={confirmEmail} onChangeText={setConfirmEmail} placeholder="Re-enter your email address" onInputFocus={!isDesktopWeb ? bumpScrollForKeyboard : undefined} /> : null}
               {mode === 'forgot' ? null : <LabeledInput label="Password" secureTextEntry editable={!submitting} value={password} onChangeText={setPassword} placeholder="Enter your password" onInputFocus={!isDesktopWeb ? bumpScrollForKeyboard : undefined} />}
 
               {mode === 'register' && role === 'company' ? <>
