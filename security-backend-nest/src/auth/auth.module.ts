@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { createJwtModuleOptions } from './jwt-module-options';
 import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -50,10 +51,7 @@ import { EncryptionService } from '../guard-personnel/encryption.service';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        secret: config.get<string>('JWT_SECRET', 'super-secret-change-me'),
-        signOptions: { expiresIn: config.get<string>('JWT_EXPIRES_IN', '1d') }
-      })
+      useFactory: createJwtModuleOptions
     })
   ],
   controllers: [AuthController, AccountRecoveryController, AccountController, ClientIpDiagnosticsController, AdminMfaController],

@@ -1,19 +1,46 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/reset-password", "destination": "/index.html" },
-    { "source": "/verify-email", "destination": "/index.html" },
-    { "source": "/confirm-email-change", "destination": "/index.html" },
-    { "source": "/join-company", "destination": "/index.html" }
+    {
+      "source": "/reset-password",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/verify-email",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/confirm-email-change",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/join-company",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {
       "source": "/(reset-password|verify-email|confirm-email-change|join-company)",
       "headers": [
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "Cache-Control", "value": "no-store" },
-        { "key": "X-Robots-Tag", "value": "noindex" }
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "internal-palwasha-s4-ops-readonly": false,
+      "internal-s4-nest11-security-test": false
+    }
+  }
 }

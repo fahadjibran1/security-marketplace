@@ -38,6 +38,7 @@ process.env.TZ = 'UTC';
 
 import 'reflect-metadata';
 import { strict as assert } from 'node:assert';
+import { createHash, randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Controller, Get, RequestMethod, StreamableFile, UseGuards, ValidationPipe } from '@nestjs/common';
@@ -50,6 +51,7 @@ import { COMPANY_VIEW_ROLES, isCompanyRole, UserRole } from '../src/user/entitie
 import { DataSource } from 'typeorm';
 import { AuthService } from '../src/auth/auth.service';
 import { AdminOperatorService } from '../src/admin-operator/admin-operator.service';
+import { S4OperationsController, S4OperationsReadGuard } from '../src/admin-overview/s4-operations.controller';
 
 const url = process.env.COMPANY_PRIVACY_DATABASE_URL;
 if (!url) throw new Error('COMPANY_PRIVACY_DATABASE_URL is required');
@@ -121,7 +123,9 @@ const USER_KEYS = new Set(['user', 'uploadedBy', 'actor', 'createdBy', 'reviewed
 // RolesGuard decides it, not from a hand-kept list:
 //   - a handler's effective roles are its own @Roles, else its controller's (Reflector.getAllAndOverride order);
 //   - @Roles only restricts anything when RolesGuard is attached (class or method). There is no global guard;
-//   - a handler is company-reachable when its roles are not enforced, are empty, or include a company role.
+//   - the one exact S4 machine-only GET route is excluded only when its real dedicated guard is attached;
+//     the live-app denial test below proves company JWTs cannot reach it even when enabled.
+//   - otherwise a handler is company-reachable when its roles are not enforced, are empty, or include a company role.
 // Every controller with at least one company-reachable handler must then be protected in one of three ways:
 //   1. INTERCEPTOR  CompanyResponsePrivacyInterceptor on the class, and its route in COMPANY_PRIVACY_SCOPED_ROUTES;
 //   2. CONTRACT     it returns purpose-built objects, and every company-reachable GET handler is read below by every
@@ -136,8 +140,8 @@ interface HandlerInfo { name: string; verb: string; path: string }
 interface ControllerInfo { name: string; path: string; covered: boolean; companyHandlers: HandlerInfo[] }
 
 /** Route metadata → which handlers of one controller a company user can reach, the way RolesGuard decides it. */
-function describeController(metatype: any, interceptor: unknown): ControllerInfo {
-  const guardsOf = (target: object): unknown[] => Reflect.getMetadata('__guards__', target) ?? [];
+function describeController(metatype: any, interceptor: unknown, simulateMissingGuard?: unknown): ControllerInfo {
+  const guardsOf = (target: object): unknown[] => (Reflect.getMetadata('__guards__', target) ?? []).filter((g: unknown) => g !== simulateMissingGuard);
   const classGuards = guardsOf(metatype);
   const classRoles: UserRole[] | undefined = Reflect.getMetadata(ROLES_KEY, metatype);
   const companyHandlers: HandlerInfo[] = [];
@@ -148,8 +152,16 @@ function describeController(metatype: any, interceptor: unknown): ControllerInfo
     const path = Reflect.getMetadata('path', handler);
     if (path === undefined) continue; // not a route handler
     const roles: UserRole[] | undefined = Reflect.getMetadata(ROLES_KEY, handler) ?? classRoles;
-    const enforced = [...classGuards, ...guardsOf(handler)].includes(RolesGuard);
-    const reachable = !enforced || !roles || roles.length === 0 || roles.some((r) => isCompanyRole(r));
+    const effectiveGuards = [...classGuards, ...guardsOf(handler)];
+    const method = Reflect.getMetadata('method', handler) ?? RequestMethod.GET;
+    // Exact controller, handler, route and real guard identity, not a controller-name exemption.
+    // Any additional handler or detached machine guard must go through the normal privacy coverage.
+    const machineOnlyOverview = metatype === S4OperationsController
+      && Reflect.getMetadata('path', metatype) === 'internal/s4-operations'
+      && name === 'getOverview' && String(path) === 'overview' && method === RequestMethod.GET
+      && effectiveGuards.includes(S4OperationsReadGuard);
+    const enforced = effectiveGuards.includes(RolesGuard);
+    const reachable = !machineOnlyOverview && (!enforced || !roles || roles.length === 0 || roles.some((r) => isCompanyRole(r)));
     if (reachable) companyHandlers.push({ name, verb: RequestMethod[Reflect.getMetadata('method', handler) ?? 0], path: String(path) });
   }
   const covered = (Reflect.getMetadata('__interceptors__', metatype) ?? []).includes(interceptor);
@@ -813,6 +825,43 @@ async function main() {
       if (own.status !== 200 || own.body.user?.email !== gActive.email) fail('guard GET /guards/:id (own) changed');
     });
 
+    await group('S4 MACHINE-ONLY: real app rejects all ordinary user JWTs even when the dedicated route is enabled', async (fail) => {
+      const oldEnabled = process.env.S4_OPERATIONS_READ_ENABLED;
+      const oldDigest = process.env.S4_OPERATIONS_TOKEN_SHA256;
+      const secret = randomBytes(32).toString('base64url');
+      const route = '/internal/s4-operations/overview';
+      try {
+        process.env.S4_OPERATIONS_TOKEN_SHA256 = createHash('sha256').update(secret).digest('hex');
+        const machineRead = () => fetch(base + route, { headers: { authorization: 'S4Ops ' + secret } });
+        delete process.env.S4_OPERATIONS_READ_ENABLED;
+        if ((await machineRead()).status !== 404) fail('disabled route accepted the machine token');
+        process.env.S4_OPERATIONS_READ_ENABLED = 'true';
+        for (const { role, s } of [...sessions, { role: 'platform-admin', s: admin }, { role: 'guard', s: gActive }]) {
+          const denied = await api('GET', route, s.token);
+          if (denied.status !== 404) fail(role + ' ordinary JWT reached machine-only route: ' + denied.status);
+        }
+        if ((await api('GET', route, null)).status !== 404) fail('unauthenticated request reached machine-only route');
+        const response = await machineRead();
+        if (response.status !== 200) return fail('dedicated machine read returned ' + response.status);
+        const result = await response.json() as any;
+        if (!sameKeys(result, ['scope', 'observedAt', 'operational', 'demonstration']) || result.scope !== 's4:operations:read') fail('unexpected machine response envelope');
+        for (const bucket of [result.operational, result.demonstration]) {
+          if (!bucket || !sameKeys(bucket, ['guards', 'companies', 'queues'])) { fail('unexpected machine count bucket'); continue; }
+          const expected = {
+            guards: ['total', 'emailVerified', 'emailUnverified', 'pendingApproval', 'incompleteProfiles'],
+            companies: ['total', 'pendingVerification', 'approved'],
+            queues: ['companyVerificationOutstanding', 'screeningNeedsReview', 'screeningAwaitingReview', 'screeningUnderReview', 'screeningRequiresAttention', 'unverifiedAccountsOlderThan24h'],
+          };
+          for (const key of Object.keys(expected) as Array<keyof typeof expected>) {
+            if (!bucket[key] || !sameKeys(bucket[key], expected[key]) || Object.values(bucket[key]).some((n: any) => !Number.isSafeInteger(n) || n < 0)) fail('unexpected projected fields: ' + key);
+          }
+        }
+      } finally {
+        if (oldEnabled === undefined) delete process.env.S4_OPERATIONS_READ_ENABLED; else process.env.S4_OPERATIONS_READ_ENABLED = oldEnabled;
+        if (oldDigest === undefined) delete process.env.S4_OPERATIONS_TOKEN_SHA256; else process.env.S4_OPERATIONS_TOKEN_SHA256 = oldDigest;
+      }
+    });
+
     // ───────────────── Controller coverage, discovered from route metadata ─────────────────
     let privacyMod: any = null;
     try {
@@ -834,6 +883,8 @@ async function main() {
     await group('COVERAGE: every company-reachable controller has the interceptor, a tested response contract or an evidenced exception', (fail) => {
       if (!privacyMod) return fail('company response projection module is not present');
       const reachable = realControllers.filter((c) => c.companyHandlers.length > 0);
+      const machine = realControllers.find(c => c.name === S4OperationsController.name);
+      if (!machine || machine.companyHandlers.length !== 0) fail('dedicated machine-only route not discovered or unexpectedly company-reachable');
       for (const v of assessCoverage(realControllers, exemptions, scoped)) fail(v);
       const covered = reachable.filter((c) => c.covered).length;
       const kinds = Object.values(exemptions).reduce<Record<string, number>>((acc, e) => ({ ...acc, [e.kind]: (acc[e.kind] ?? 0) + 1 }), {});
@@ -862,6 +913,9 @@ async function main() {
       expectRejected('company method on an otherwise admin-only controller', withExtra(SyntheticCompanyMethodController), /UNPROTECTED SyntheticCompanyMethodController .*companyList/);
       expectAccepted('admin-only controller', withExtra(SyntheticAdminOnlyController));
       expectAccepted('guard-only controller', withExtra(SyntheticGuardOnlyController));
+      const missingMachineGuard = realControllers.map((c) => c.name === S4OperationsController.name
+        ? describeController(S4OperationsController, I, S4OperationsReadGuard) : c);
+      expectRejected('dedicated machine guard removed', missingMachineGuard, /UNPROTECTED S4OperationsController/);
 
       const without = (name: string) => realControllers.map((c) => (c.name === name ? { ...c, covered: false } : c));
       for (const name of ['ShiftController', 'CompanyGuardController', 'GuardProfileController']) {

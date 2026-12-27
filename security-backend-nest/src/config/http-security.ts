@@ -33,6 +33,8 @@ export function buildHelmetOptions(env: NodeJS.ProcessEnv): HelmetOptions {
 
 export function configureHttpSecurity(app: INestApplication, env: NodeJS.ProcessEnv): void {
   const httpAdapter = app.getHttpAdapter().getInstance();
+  // Express 5 defaults to the simple query parser; retain the Express 4 nested/array query contract.
+  httpAdapter.set('query parser', 'extended');
   httpAdapter.disable('x-powered-by');
   app.use(helmet(buildHelmetOptions(env)));
   app.use((_request: Request, response: Response, next: NextFunction) => {
