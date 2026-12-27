@@ -10,6 +10,9 @@ const { IsString } = require('class-validator');
 const { SwaggerModule, DocumentBuilder } = require('@nestjs/swagger');
 const { SseStream } = require('@nestjs/core/router/sse-stream');
 const { configureHttpSecurity } = require('../src/config/http-security');
+const { createJwtModuleOptions } = require('../src/auth/jwt-module-options');
+const { ConfigService } = require('@nestjs/config');
+const { JwtService } = require('@nestjs/jwt');
 
 class FixtureDto {}
 IsString()(FixtureDto.prototype, 'label');
@@ -35,7 +38,28 @@ method(Get('restricted'), 'restricted'); method(UseGuards(FixtureGuard), 'restri
 class FixtureModule {}
 Module({controllers:[FixtureController]})(FixtureModule);
 
+function testJwtDurationCompatibility() {
+  // A synthetic signing key and offline configuration; never call an actual account.
+  const secret = 'synthetic-jwt-compatibility-fixture-key';
+  for (const [configured, seconds] of [[undefined,86400],['15m',900],['2h',7200],['3600',3]]) {
+    const config = new ConfigService({JWT_SECRET:secret,...(configured===undefined?{}:{JWT_EXPIRES_IN:configured})});
+    // Do not let host environment variables override synthetic fixture config.
+    config.skipProcessEnv = true;
+    const options = createJwtModuleOptions(config);
+    assert.equal(options.secret,secret);
+    assert.equal(options.signOptions.expiresIn,configured??'1d');
+    const jwt = new JwtService(options);
+    const payload = jwt.verify(jwt.sign({sub:'synthetic-test',iat:2000000000}),{clockTimestamp:2000000000});
+    assert.equal(payload.exp-payload.iat,seconds);
+  }
+  const config = new ConfigService({JWT_SECRET:secret,JWT_EXPIRES_IN:'not-a-duration'});
+  config.skipProcessEnv = true;
+  assert.throws(()=>new JwtService(createJwtModuleOptions(config)).sign({sub:'synthetic-test'}),/expiresIn/);
+  console.log('PASS JWT configured duration, default expiry and invalid value rejection preserved');
+}
+
 async function main(){
+  testJwtDurationCompatibility();
   const app = await NestFactory.create(FixtureModule, {logger:false});
   try {
     configureHttpSecurity(app, {NODE_ENV:'production'});
