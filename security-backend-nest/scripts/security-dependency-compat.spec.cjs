@@ -34,10 +34,17 @@ const reqFor=p=>createRequire(path.join(root,'node_modules',p,'package.json'));
    const integ=require(path.join(root,'node_modules/@nestjs/typeorm/dist/common/typeorm.utils.js'));
    assert.match(integ.generateString(),/^[0-9a-f-]{36}$/i);
    console.log('PASS Nest TypeORM provider token generation');
-   const tmp=reqFor('external-editor')('tmp');
-   const dest=tmp.tmpNameSync({dir:fixture,prefix:'safe-',postfix:'.txt'});
-   assert.equal(path.dirname(dest),fixture);assert(!fs.existsSync(dest));
-   console.log('PASS external-editor temporary-name API');
+   // Nest CLI 11 uses @inquirer/external-editor instead of its former tmp dependency.
+   // Exercise the replacement without launching an editor or touching non-fixture files.
+   const {ExternalEditor}=require('@inquirer/external-editor');
+   const editor=new ExternalEditor('synthetic',{dir:fixture,prefix:'safe-',postfix:'.txt',mode:0o600});
+   try {
+     assert.equal(path.dirname(editor.tempFile),fixture);
+     assert.equal(fs.readFileSync(editor.tempFile,'utf8'),'synthetic');
+     if(process.platform!=='win32')assert.equal(fs.statSync(editor.tempFile).mode & 0o777,0o600);
+   }finally{editor.cleanup();}
+   assert(!fs.existsSync(editor.tempFile));
+   console.log('PASS replacement external-editor temporary-file creation and cleanup');
    const Ajv=reqFor('@angular-devkit/core')('ajv');
    const av=new Ajv().compile({type:'object',properties:{sample:{type:'string'}},required:['sample']});
    assert(av({sample:'yes'}));assert(!av({sample:123}));
