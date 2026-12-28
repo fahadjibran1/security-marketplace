@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 // Fail closed: this exercise creates a disposable test DB and cluster-local fixture roles.
 const source = new URL(process.env.DATABASE_URL || 'postgresql://invalid@invalid/invalid');
@@ -25,7 +28,8 @@ const quote = s => '"' + s.replaceAll('"', '""') + '"';
 const admin = new pg.Client({ connectionString: source.href });
 const roles = ['postgres','anon','authenticated','service_role'];
 const createdRoles = [];
-let fixture, createdFixture = false;
+let fixture, createdFixture = false, restored, createdRestore = false, dumpDir;
+const restoreName = 's4_palwasha_restore_fixture';
 try {
   await admin.connect();
   const existing = await admin.query('SELECT rolname FROM pg_roles WHERE rolname=ANY($1::text[])',[roles]);
@@ -71,11 +75,41 @@ try {
   assert.equal((await fixture.query("SELECT has_sequence_privilege('anon','public.synthetic_future_sequence','SELECT,USAGE,UPDATE') AS anon, has_sequence_privilege('authenticated','public.synthetic_future_sequence','SELECT,USAGE,UPDATE') AS authenticated")).rows[0].anon,false);
   assert.equal((await fixture.query("SELECT has_sequence_privilege('authenticated','public.synthetic_future_sequence','SELECT,USAGE,UPDATE') AS accessible")).rows[0].accessible,false);
   assert.equal((await fixture.query("SELECT count(*) FROM public.guard_profiles WHERE marker='SYNTHETIC_TEST'")).rows[0].count,'1');
+  // Rehearse a logical restore of synthetic fixtures only; never use provider data.
+  const existingRestore = await admin.query('SELECT 1 FROM pg_database WHERE datname=$1',[restoreName]);
+  assert.equal(existingRestore.rowCount,0,'Restore fixture already exists; refusing to touch it');
+  await admin.query('CREATE DATABASE '+quote(restoreName)+' TEMPLATE template0');
+  createdRestore=true;
+  dumpDir=await fs.mkdtemp(join(tmpdir(),'s4-synthetic-recovery-'));
+  const dumpFile=join(dumpDir,'fixture.dump');
+  const cliEnv={...process.env, PGHOST:'localhost', PGPORT:'5432', PGUSER:'s4', PGPASSWORD:decodeURIComponent(source.password), PGSSLMODE:'disable'};
+  const dump=spawnSync('pg_dump',['--no-password','--format=custom','--file='+dumpFile,'--dbname='+fixtureName],{env:cliEnv,timeout:60000,stdio:'pipe'});
+  assert.equal(dump.status,0,'Synthetic pg_dump failed');
+  assert((await fs.stat(dumpFile)).size>0,'Synthetic dump is empty');
+  const restore=spawnSync('pg_restore',['--no-password','--exit-on-error','--dbname='+restoreName,dumpFile],{env:cliEnv,timeout:60000,stdio:'pipe'});
+  assert.equal(restore.status,0,'Synthetic pg_restore failed');
+  const restoreUrl=new URL(source); restoreUrl.pathname='/'+restoreName;
+  restored=new pg.Client({connectionString:restoreUrl.href}); await restored.connect();
+  const restoredRls=await restored.query("SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity");
+  assert.equal(restoredRls.rows[0].n,inventory.tables.length);
+  const restoredSeq=await restored.query("SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='S' AND (has_sequence_privilege('anon',c.oid,'SELECT,USAGE,UPDATE') OR has_sequence_privilege('authenticated',c.oid,'SELECT,USAGE,UPDATE'))");
+  assert.equal(restoredSeq.rows[0].n,0);
+  assert.equal((await restored.query("SELECT count(*) FROM public.guard_profiles WHERE marker='SYNTHETIC_TEST'")).rows[0].count,'1');
+  await restored.query('SET ROLE anon');
+  await assert.rejects(restored.query('SELECT * FROM public.guard_profiles'),/permission denied/i);
+  await restored.query('RESET ROLE; SET ROLE service_role');
+  assert.equal((await restored.query('SELECT count(*) FROM public.guard_profiles')).rows[0].count,'1');
+  await restored.query('RESET ROLE');
+  console.log('Synthetic backup and restore rehearsal PASS: fixture data, RLS, sequence deny and service access preserved. No production data used.');
   console.log('RLS and sequence ACL rehearsal PASS: '+inventory.tables.length+' synthetic tables and '+inventory.sequences.length+' synthetic sequences; public deny, backend access retained, drift preflight and future sequence defaults checked.');
 } finally {
+  if (restored) { try { await restored.end(); } catch {} }
+  if (dumpDir) await fs.rm(dumpDir,{recursive:true,force:true});
   if (fixture) { try { await fixture.end(); } catch {} }
   try {
+    if (createdRestore) await admin.query('DROP DATABASE '+quote(restoreName));
     if (createdFixture) await admin.query('DROP DATABASE '+quote(fixtureName));
     for (const role of createdRoles.reverse()) await admin.query('DROP ROLE '+quote(role));
   } finally { await admin.end(); }
 }
+

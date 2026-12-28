@@ -40,7 +40,9 @@
   "git": {
     "deploymentEnabled": {
       "internal-palwasha-s4-ops-readonly": false,
-      "internal-s4-nest11-security-test": false
+      "internal-s4-nest11-security-test": false,
+      "internal-s4-case-access-test": false
     }
   }
 }
+
