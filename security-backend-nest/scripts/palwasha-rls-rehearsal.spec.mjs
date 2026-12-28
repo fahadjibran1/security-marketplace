@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { spawnSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 // Fail closed: this exercise creates a disposable test DB and cluster-local fixture roles.
 const source = new URL(process.env.DATABASE_URL || 'postgresql://invalid@invalid/invalid');
@@ -17,6 +14,26 @@ assert.equal(source.username, 's4');
 assert.equal(source.pathname, '/s4_release_gate');
 assert.equal(source.search, '');
 assert.equal(source.hash, '');
+// The disposable Postgres service has the matching client binaries. Do not use
+// the runner's newer pg_dump (its output may be incompatible with Postgres 16).
+const docker= (args, options={})=>spawnSync('docker',args,{timeout:60000,stdio:'pipe',maxBuffer:20*1024*1024,...options});
+const containers=docker(['ps','--filter','ancestor=postgres:16','--filter','status=running','--no-trunc','--format','{{.ID}}'],{encoding:'utf8'});
+assert.equal(containers.status,0,'Cannot identify disposable CI Postgres container');
+const ids=containers.stdout.trim().split(/\r?\n/).filter(Boolean);
+assert.equal(ids.length,1,'Expected exactly one disposable Postgres 16 service');
+assert.match(ids[0],/^[a-f0-9]{64}$/);
+const container=ids[0];
+const image=docker(['inspect','--format','{{.Config.Image}}',container],{encoding:'utf8'});
+assert.equal(image.status,0);
+assert.equal(image.stdout.trim(),'postgres:16');
+const port=docker(['port',container,'5432/tcp'],{encoding:'utf8'});
+assert.equal(port.status,0);
+assert.match(port.stdout,/(?:^|\n)(?:0\.0\.0\.0|127\.0\.0\.1):5432(?:\r?\n|$)/);
+for (const executable of ['pg_dump','pg_restore']) {
+  const version=docker(['exec',container,executable,'--version'],{encoding:'utf8'});
+  assert.equal(version.status,0);
+  assert.match(version.stdout,/PostgreSQL\) 16\./);
+}
 const fixtureName = 's4_palwasha_rls_fixture';
 const fixtureUrl = new URL(source);
 fixtureUrl.pathname = '/' + fixtureName;
@@ -28,10 +45,12 @@ const quote = s => '"' + s.replaceAll('"', '""') + '"';
 const admin = new pg.Client({ connectionString: source.href });
 const roles = ['postgres','anon','authenticated','service_role'];
 const createdRoles = [];
-let fixture, createdFixture = false, restored, createdRestore = false, dumpDir;
+let fixture, createdFixture = false, restored, createdRestore = false;
 const restoreName = 's4_palwasha_restore_fixture';
 try {
   await admin.connect();
+  const serverVersion = await admin.query('SHOW server_version_num');
+  assert.equal(Math.floor(Number(serverVersion.rows[0].server_version_num)/10000),16);
   const existing = await admin.query('SELECT rolname FROM pg_roles WHERE rolname=ANY($1::text[])',[roles]);
   assert.equal(existing.rowCount,0,'Fixture role already exists; refusing to alter pre-existing roles');
   const db = await admin.query('SELECT 1 FROM pg_database WHERE datname=$1',[fixtureName]);
@@ -80,13 +99,12 @@ try {
   assert.equal(existingRestore.rowCount,0,'Restore fixture already exists; refusing to touch it');
   await admin.query('CREATE DATABASE '+quote(restoreName)+' TEMPLATE template0');
   createdRestore=true;
-  dumpDir=await fs.mkdtemp(join(tmpdir(),'s4-synthetic-recovery-'));
-  const dumpFile=join(dumpDir,'fixture.dump');
-  const cliEnv={...process.env, PGHOST:'localhost', PGPORT:'5432', PGUSER:'s4', PGPASSWORD:decodeURIComponent(source.password), PGSSLMODE:'disable'};
-  const dump=spawnSync('pg_dump',['--no-password','--format=custom','--file='+dumpFile,'--dbname='+fixtureName],{env:cliEnv,timeout:60000,stdio:'pipe'});
+  const cliEnv={...process.env, PGPASSWORD:decodeURIComponent(source.password)};
+  const connectionArgs=['--host=127.0.0.1','--port=5432','--username=s4','--no-password'];
+  const dump=docker(['exec','-e','PGPASSWORD',container,'pg_dump',...connectionArgs,'--format=custom','--dbname='+fixtureName],{env:cliEnv});
   assert.equal(dump.status,0,'Synthetic pg_dump failed');
-  assert((await fs.stat(dumpFile)).size>0,'Synthetic dump is empty');
-  const restore=spawnSync('pg_restore',['--no-password','--exit-on-error','--dbname='+restoreName,dumpFile],{env:cliEnv,timeout:60000,stdio:'pipe'});
+  assert(dump.stdout.length>0,'Synthetic dump is empty');
+  const restore=docker(['exec','-i','-e','PGPASSWORD',container,'pg_restore',...connectionArgs,'--exit-on-error','--dbname='+restoreName],{env:cliEnv,input:dump.stdout});
   assert.equal(restore.status,0,'Synthetic pg_restore failed');
   const restoreUrl=new URL(source); restoreUrl.pathname='/'+restoreName;
   restored=new pg.Client({connectionString:restoreUrl.href}); await restored.connect();
@@ -104,7 +122,6 @@ try {
   console.log('RLS and sequence ACL rehearsal PASS: '+inventory.tables.length+' synthetic tables and '+inventory.sequences.length+' synthetic sequences; public deny, backend access retained, drift preflight and future sequence defaults checked.');
 } finally {
   if (restored) { try { await restored.end(); } catch {} }
-  if (dumpDir) await fs.rm(dumpDir,{recursive:true,force:true});
   if (fixture) { try { await fixture.end(); } catch {} }
   try {
     if (createdRestore) await admin.query('DROP DATABASE '+quote(restoreName));
